@@ -96,7 +96,9 @@ public class TuningTests
             Assert.True(d.Settings.DefaultOptions.IsSet("/e"));
             Assert.Equal(new TuneSetting { Threads = 16, Unbuffered = true }, d.TuneCache.Single().Setting);
             Assert.Single(d.Recent);
-            _out.WriteLine(File.ReadAllText(d.Path));
+            var json = File.ReadAllText(d.Path);
+            Assert.DoesNotContain("\"Values\"", json); // options are stored once, as "values"
+            _out.WriteLine(json);
         }
         finally { Directory.Delete(dir, true); }
     }

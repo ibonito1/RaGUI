@@ -17,7 +17,7 @@ public sealed class RoboOptions
     [JsonProperty("values", ObjectCreationHandling = ObjectCreationHandling.Reuse)]
     private readonly SortedDictionary<string, string> _values = new(StringComparer.OrdinalIgnoreCase);
 
-    public IEnumerable<KeyValuePair<string, string>> Values => _values;
+    [JsonIgnore] public IEnumerable<KeyValuePair<string, string>> Values => _values;
 
     public bool IsSet(string sw) => _values.ContainsKey(Canon(sw));
 
