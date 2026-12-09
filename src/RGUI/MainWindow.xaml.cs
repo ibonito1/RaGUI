@@ -1,0 +1,30 @@
+using System.ComponentModel;
+using System.Windows;
+using RGUI.ViewModels;
+using Wpf.Ui.Controls;
+
+namespace RGUI;
+
+public partial class MainWindow : FluentWindow
+{
+    public MainWindow()
+    {
+        InitializeComponent();
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        if (DataContext is MainViewModel { IsRunning: true })
+        {
+            var r = System.Windows.MessageBox.Show(this,
+                "A copy is still running. Closing RGUI stops it.\n\nStop the copy and close?",
+                "RGUI", System.Windows.MessageBoxButton.YesNo, MessageBoxImage.Warning, System.Windows.MessageBoxResult.No);
+            if (r != System.Windows.MessageBoxResult.Yes)
+            {
+                e.Cancel = true;
+                return;
+            }
+        }
+        base.OnClosing(e);
+    }
+}

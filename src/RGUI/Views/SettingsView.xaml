@@ -1,0 +1,167 @@
+<UserControl x:Class="RGUI.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+  <Grid Margin="28,8,28,24">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+    <DockPanel Grid.Row="0" Margin="0,0,0,14">
+      <ui:Button DockPanel.Dock="Left" Appearance="Transparent" Icon="{ui:SymbolIcon ArrowLeft24}" Command="{Binding BackCommand}"
+                 ToolTip="Back" Margin="-8,0,8,0" />
+      <TextBlock Style="{StaticResource PageTitle}" Text="Settings" />
+    </DockPanel>
+
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+      <StackPanel MaxWidth="860" HorizontalAlignment="Left">
+
+        <TextBlock Style="{StaticResource SectionTitle}" Text="Appearance" Margin="0,0,0,8" />
+        <Border Style="{StaticResource Surface}">
+          <DockPanel>
+            <ComboBox DockPanel.Dock="Right" Width="160" ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" />
+            <StackPanel>
+              <TextBlock Style="{StaticResource Body}" Text="Theme" />
+              <TextBlock Style="{StaticResource Caption}" Text="System follows your Windows light/dark setting." />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <TextBlock Style="{StaticResource SectionTitle}" Text="Performance" Margin="0,22,0,8" />
+        <Border Style="{StaticResource Surface}">
+          <StackPanel>
+            <DockPanel>
+              <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding AutoTune}" />
+              <StackPanel>
+                <TextBlock Style="{StaticResource Body}" Text="Auto-tune for the detected drives" />
+                <TextBlock Style="{StaticResource Caption}" Text="Picks threads and unbuffered I/O based on NVMe / SSD / hard drive / USB / network detection." />
+              </StackPanel>
+            </DockPanel>
+            <Separator Margin="0,12" />
+            <DockPanel>
+              <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding Benchmark}" />
+              <StackPanel>
+                <TextBlock Style="{StaticResource Body}" Text="Benchmark large jobs first" />
+                <TextBlock Style="{StaticResource Caption}" Text="Tries a few settings on a sample of the real files, then remembers the winner for this pair of drives." />
+              </StackPanel>
+            </DockPanel>
+            <Separator Margin="0,12" />
+            <DockPanel>
+              <ui:NumberBox DockPanel.Dock="Right" Width="140" Minimum="5" Maximum="120" Value="{Binding BenchmarkSeconds}" MaxDecimalPlaces="0" />
+              <TextBlock Style="{StaticResource Body}" Text="Benchmark time limit (seconds)" VerticalAlignment="Center" />
+            </DockPanel>
+            <Separator Margin="0,12" />
+            <DockPanel>
+              <ui:NumberBox DockPanel.Dock="Right" Width="140" Minimum="0" Maximum="10000" Value="{Binding BenchmarkMinGb}" MaxDecimalPlaces="1" />
+              <StackPanel>
+                <TextBlock Style="{StaticResource Body}" Text="Only benchmark jobs larger than (GB)" />
+                <TextBlock Style="{StaticResource Caption}" Text="Jobs with more than 20,000 files are benchmarked too." />
+              </StackPanel>
+            </DockPanel>
+          </StackPanel>
+        </Border>
+
+        <TextBlock Style="{StaticResource SectionTitle}" Text="Safety &amp; defaults" Margin="0,22,0,8" />
+        <Border Style="{StaticResource Surface}">
+          <StackPanel>
+            <DockPanel>
+              <ui:NumberBox DockPanel.Dock="Right" Width="140" Minimum="1" Maximum="1000000" Value="{Binding DeleteConfirmThreshold}" MaxDecimalPlaces="0" />
+              <StackPanel>
+                <TextBlock Style="{StaticResource Body}" Text="Ask to type DELETE above this many deletions" />
+                <TextBlock Style="{StaticResource Caption}" Text="Mirror jobs always show what will be deleted." />
+              </StackPanel>
+            </DockPanel>
+            <Separator Margin="0,12" />
+            <DockPanel>
+              <ui:NumberBox DockPanel.Dock="Right" Width="140" Minimum="0" Maximum="1000" Value="{Binding Retries}" MaxDecimalPlaces="0" />
+              <StackPanel>
+                <TextBlock Style="{StaticResource Body}" Text="Retries per failed file (/R)" />
+                <TextBlock Style="{StaticResource Caption}" Text="Robocopy's own default is 1,000,000, which can hang a job on one locked file." />
+              </StackPanel>
+            </DockPanel>
+            <Separator Margin="0,12" />
+            <DockPanel>
+              <ui:NumberBox DockPanel.Dock="Right" Width="140" Minimum="0" Maximum="600" Value="{Binding WaitSeconds}" MaxDecimalPlaces="0" />
+              <TextBlock Style="{StaticResource Body}" Text="Seconds between retries (/W)" VerticalAlignment="Center" />
+            </DockPanel>
+            <Separator Margin="0,12" />
+            <DockPanel>
+              <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding SkipLinks}" />
+              <StackPanel>
+                <TextBlock Style="{StaticResource Body}" Text="Skip links and junctions (/XJ)" />
+                <TextBlock Style="{StaticResource Caption}" Text="Prevents endless loops, e.g. when copying a user profile." />
+              </StackPanel>
+            </DockPanel>
+            <Separator Margin="0,12" />
+            <DockPanel>
+              <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding Fft}" />
+              <StackPanel>
+                <TextBlock Style="{StaticResource Body}" Text="FAT time tolerance by default (/FFT)" />
+                <TextBlock Style="{StaticResource Caption}" Text="Treats timestamps within 2 seconds as equal. Useful for NAS, exFAT and FAT32 targets." />
+              </StackPanel>
+            </DockPanel>
+          </StackPanel>
+        </Border>
+
+        <TextBlock Style="{StaticResource SectionTitle}" Text="Remembered drive pairs" Margin="0,22,0,8" />
+        <Border Style="{StaticResource Surface}">
+          <StackPanel>
+            <TextBlock Style="{StaticResource Caption}" Text="No benchmarks yet." Visibility="{Binding Cache.Count, Converter={StaticResource NotVis}}" />
+            <ItemsControl ItemsSource="{Binding Cache}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <DockPanel Margin="0,4">
+                    <ui:Button DockPanel.Dock="Right" Content="Forget" Appearance="Transparent"
+                               Command="{Binding DataContext.ForgetCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                    <StackPanel>
+                      <TextBlock Style="{StaticResource Body}" Text="{Binding Route}" />
+                      <TextBlock Style="{StaticResource Caption}" Text="{Binding Detail}" />
+                    </StackPanel>
+                  </DockPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <TextBlock Style="{StaticResource SectionTitle}" Text="Detected drives" Margin="0,22,0,8" />
+        <Border Style="{StaticResource Surface}">
+          <StackPanel>
+            <ui:ProgressRing IsIndeterminate="True" Width="20" Height="20" HorizontalAlignment="Left"
+                             Visibility="{Binding DrivesLoading, Converter={StaticResource Vis}}" />
+            <ItemsControl ItemsSource="{Binding Drives}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <DockPanel Margin="0,5">
+                    <ui:SymbolIcon Symbol="{Binding Class, Converter={StaticResource DeviceIcon}}" FontSize="22" Margin="0,0,12,0" />
+                    <TextBlock DockPanel.Dock="Left" Text="{Binding VolumeRoot}" Width="70" Style="{StaticResource Body}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <StackPanel>
+                      <TextBlock Style="{StaticResource Body}" Text="{Binding Summary}" />
+                      <TextBlock Style="{StaticResource Caption}">
+                        <Run Text="{Binding Bus, Mode=OneWay}" /> <Run Text="{Binding InterfaceName, Mode=OneWay}" /> <Run Text="{Binding DeviceId, Mode=OneWay}" />
+                      </TextBlock>
+                    </StackPanel>
+                  </DockPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <TextBlock Style="{StaticResource SectionTitle}" Text="About" Margin="0,22,0,8" />
+        <Border Style="{StaticResource Surface}">
+          <StackPanel>
+            <TextBlock Style="{StaticResource Body}" Text="{Binding Version}" />
+            <TextBlock Style="{StaticResource Caption}" Text="{Binding RobocopyVersion}" Margin="0,2,0,0" />
+            <DockPanel Margin="0,8,0,0">
+              <ui:Button DockPanel.Dock="Right" Content="Open folder" Command="{Binding OpenConfigFolderCommand}" />
+              <TextBlock Style="{StaticResource Caption}" Text="{Binding ConfigLocation}" VerticalAlignment="Center" />
+            </DockPanel>
+            <TextBlock Style="{StaticResource Caption}" Margin="0,12,0,0"
+                       Text="Built with WPF-UI (MIT, © Leszek Pomianowski and contributors), CommunityToolkit.Mvvm (MIT, © .NET Foundation), Newtonsoft.Json (MIT, © James Newton-King), Costura (MIT). Design ideas from ChoEazyCopy and RoboSharp (both MIT)." />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>
