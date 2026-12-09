@@ -207,6 +207,19 @@ public partial class PreviewViewModel : ObservableObject
         _main.GoHome();
     }
 
+    /// <summary>Adds the issue's switch to every job and runs the preview again.</summary>
+    [RelayCommand]
+    private async Task ApplyFix(SafetyIssue issue)
+    {
+        if (issue.FixSwitch is not { } sw || IsLoading) return;
+        foreach (var j in _jobs) j.Command.Options.Flag(sw, true);
+        Batch = null;
+        LoadError = null;
+        Status = $"Checking again with {sw}…";
+        IsLoading = true;
+        await LoadAsync();
+    }
+
     [RelayCommand]
     private void CopyCommand()
     {

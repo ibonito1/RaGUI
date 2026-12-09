@@ -34,6 +34,11 @@ public sealed class PlannedChange
     public long Size { get; init; }
     public DateTime? SourceTime { get; init; }
     public DateTime? TargetTime { get; init; }
+    /// <summary>Size of the existing target file, if there is one.</summary>
+    public long? TargetSize { get; init; }
+    /// <summary>Same size, and the times differ by 2 s at most: only a coarse timestamp on one side makes robocopy copy it.</summary>
+    public bool OnlyTimeRounding => Kind == ChangeKind.Update && TargetSize == Size && SourceTime is { } s && TargetTime is { } t
+                                    && s != t && Math.Abs((s - t).TotalSeconds) <= 2;
     /// <summary>Robocopy's own (translated) label, for reference.</summary>
     public string RobocopyLabel { get; init; } = "";
     public bool IsFolder => Kind is ChangeKind.NewFolder or ChangeKind.DeleteFolder;
@@ -142,6 +147,7 @@ public static class DryRun
                 DateTime? srcTime = TryTime(e.Path);
                 ChangeKind kind;
                 DateTime? dstTime = null;
+                long? dstSize = null;
                 if (!tf.Exists)
                 {
                     kind = ChangeKind.New;
@@ -149,6 +155,7 @@ public static class DryRun
                 else
                 {
                     dstTime = tf.LastWriteTimeUtc;
+                    dstSize = tf.Length;
                     replaced += tf.Length;
                     // Robocopy treats timestamps within 2 s as equal only with /FFT; be conservative here.
                     kind = srcTime is { } s && dstTime.Value > s.AddSeconds(2) ? ChangeKind.OverwriteNewer : ChangeKind.Update;
@@ -156,7 +163,7 @@ public static class DryRun
                 result.Changes.Add(new PlannedChange
                 {
                     Kind = kind, RelativePath = rel, SourcePath = e.Path, TargetPath = target,
-                    Size = Math.Max(0, e.Size), SourceTime = srcTime, TargetTime = dstTime, RobocopyLabel = e.Label,
+                    Size = Math.Max(0, e.Size), SourceTime = srcTime, TargetTime = dstTime, TargetSize = dstSize, RobocopyLabel = e.Label,
                 });
             }
         }

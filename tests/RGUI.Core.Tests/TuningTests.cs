@@ -135,8 +135,42 @@ public class TuningTests
         Assert.Equal("DELETE", rep.TypedConfirmation);
         Assert.Contains(rep.Issues, i => i.Severity == Severity.Danger && i.Title.Contains("DELETED"));
         Assert.Contains(rep.Issues, i => i.Severity == Severity.Danger && i.Title.Contains("swap"));
-        Assert.Contains(rep.Issues, i => i.Title.Contains("/FFT"));
+        Assert.Contains(rep.Issues, i => i.FixSwitch == "/FFT");
         Assert.False(rep.Blocked);
+    }
+
+    [Fact]
+    public async Task Fft_is_suggested_only_with_evidence_of_rounded_timestamps()
+    {
+        using var t = new TempTree("fft");
+        var baseTime = new DateTime(2025, 3, 1, 12, 0, 0, DateTimeKind.Local);
+        for (int i = 0; i < 4; i++)
+        {
+            TempTree.Write(t.Src($"r{i}.txt"), "same content", baseTime.AddMilliseconds(1500));
+            TempTree.Write(t.Dst($"r{i}.txt"), "same content", baseTime); // target "rounded" by 1.5 s
+        }
+        TempTree.Write(t.Src("new.txt"), "fresh", baseTime);
+        var cmd = new RoboCommand { Source = t.Source, Target = t.Target };
+        var nas = new DriveProfile { Class = DeviceClass.NetworkGigabit, FileSystem = "NTFS", FreeBytes = 1L << 40, TotalBytes = 1L << 40 };
+
+        var preview = await DryRun.RunAsync(cmd, t.LogPath());
+        Assert.Equal(4, preview.Changes.Count(c => c.OnlyTimeRounding));
+        var rep = SafetyCheck.Check(cmd, preview, null, nas, 50);
+        var fft = Assert.Single(rep.Issues, i => i.FixSwitch == "/FFT");
+        Assert.StartsWith("4 unchanged files", fft.Title);
+
+        // With /FFT robocopy no longer lists them, and the tip disappears.
+        cmd.Options.Set("/FFT");
+        var preview2 = await DryRun.RunAsync(cmd, t.LogPath());
+        Assert.Equal(1, preview2.FilesToCopy);
+        Assert.DoesNotContain(SafetyCheck.Check(cmd, preview2, null, nas, 50).Issues, i => i.FixSwitch is not null);
+
+        // A network target without such files gets no tip at all.
+        using var clean = new TempTree("fft2");
+        TempTree.Write(clean.Src("a.txt"), "a", baseTime);
+        var cmd3 = new RoboCommand { Source = clean.Source, Target = clean.Target };
+        var preview3 = await DryRun.RunAsync(cmd3, clean.LogPath());
+        Assert.DoesNotContain(SafetyCheck.Check(cmd3, preview3, null, nas, 50).Issues, i => i.FixSwitch is not null);
     }
 
     [Fact]

@@ -15,6 +15,9 @@ public sealed class SafetyIssue
     public Severity Severity { get; init; }
     public string Title { get; init; } = "";
     public string Detail { get; init; } = "";
+    /// <summary>A switch that resolves the issue when added to the command (offered as a button), or null.</summary>
+    public string? FixSwitch { get; init; }
+    public string FixLabel { get; init; } = "";
     public override string ToString() => $"[{Severity}] {Title}";
 }
 
@@ -185,14 +188,30 @@ public static class SafetyCheck
                 Detail = "If you see access errors, copy data, attributes and timestamps only (/COPY:DAT).",
             });
 
-        if (target is not null && (target.IsFat || target.FileSystem.Equals("exFAT", StringComparison.OrdinalIgnoreCase) || target.IsNetwork)
-            && !cmd.Options.IsSet("/FFT"))
-            r.Issues.Add(new SafetyIssue
-            {
-                Severity = Severity.Info,
-                Title = "Tip: turn on \"FAT time tolerance\" (/FFT) for this target.",
-                Detail = "It stores timestamps less precisely, so without /FFT unchanged files can be copied again next time.",
-            });
+        if (!cmd.Options.IsSet("/FFT"))
+        {
+            // Evidence: files that are only "changed" because one side rounds its timestamps.
+            var rounded = preview.Changes.Where(c => c.OnlyTimeRounding).ToList();
+            if (rounded.Count > 0)
+                r.Issues.Add(new SafetyIssue
+                {
+                    Severity = Severity.Warning,
+                    Title = $"{rounded.Count:N0} unchanged files would be copied again ({Format.Bytes(rounded.Sum(c => c.Size))}).",
+                    Detail = "They have the same size, but the target stores their time up to 2 s differently. "
+                           + "Turn on time tolerance (/FFT) to skip them, now and on every later run.",
+                    FixSwitch = "/FFT",
+                    FixLabel = "Turn on /FFT",
+                });
+            else if (target is not null && (target.IsFat || target.FileSystem.Equals("exFAT", StringComparison.OrdinalIgnoreCase)))
+                r.Issues.Add(new SafetyIssue
+                {
+                    Severity = Severity.Info,
+                    Title = $"{target.FileSystem} stores file times in 2-second steps.",
+                    Detail = "Without time tolerance (/FFT), the next run would copy every file again.",
+                    FixSwitch = "/FFT",
+                    FixLabel = "Turn on /FFT",
+                });
+        }
 
         if (preview.Errors.Count > 0)
             r.Issues.Add(new SafetyIssue
