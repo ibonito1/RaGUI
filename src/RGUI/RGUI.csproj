@@ -6,6 +6,7 @@
     <RootNamespace>RGUI</RootNamespace>
     <AssemblyName>RGUI</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\RGUI.ico</ApplicationIcon>
     <PlatformTarget>AnyCPU</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
@@ -26,7 +27,10 @@
   <!-- Every Release build puts the finished single exe in the repo root (git-ignored).
        If that copy is open and locked, the build only warns. -->
   <Target Name="MirrorExeToRepoRoot" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
-    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(MSBuildThisFileDirectory)..\..\" ContinueOnError="WarnAndContinue" />
-    <Message Importance="high" Text="RGUI.exe mirrored to $([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\'))" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(MSBuildThisFileDirectory)..\..\" Retries="0" ContinueOnError="WarnAndContinue">
+      <Output TaskParameter="CopiedFiles" ItemName="_RguiMirrored" />
+    </Copy>
+    <Message Importance="high" Condition="'@(_RguiMirrored)' != ''" Text="RGUI.exe mirrored to $([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\'))" />
+    <Warning Condition="'@(_RguiMirrored)' == ''" Text="RGUI.exe in the repo root is in use and was NOT updated. Close it and build again." />
   </Target>
 </Project>
