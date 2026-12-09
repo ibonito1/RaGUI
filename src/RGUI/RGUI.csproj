@@ -22,4 +22,11 @@
   <ItemGroup>
     <ProjectReference Include="..\RGUI.Core\RGUI.Core.csproj" />
   </ItemGroup>
+
+  <!-- Every Release build puts the finished single exe in the repo root (git-ignored).
+       If that copy is open and locked, the build only warns. -->
+  <Target Name="MirrorExeToRepoRoot" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(MSBuildThisFileDirectory)..\..\" ContinueOnError="WarnAndContinue" />
+    <Message Importance="high" Text="RGUI.exe mirrored to $([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\'))" />
+  </Target>
 </Project>

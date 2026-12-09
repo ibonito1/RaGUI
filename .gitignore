@@ -6,3 +6,6 @@ TestResults/
 publish/
 RGUI.json
 RGUI-logs/
+
+# Release exe mirrored to the repo root by the build
+/RGUI.exe
