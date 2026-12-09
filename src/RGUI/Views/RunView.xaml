@@ -3,162 +3,290 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:c="clr-namespace:RGUI.Controls">
-  <Grid Margin="28,8,28,24">
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="*" />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <Grid MaxWidth="1060" Margin="32,28,32,24">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" MinHeight="150" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
 
-    <StackPanel Grid.Row="0" Margin="0,0,0,16">
-      <TextBlock Style="{StaticResource PageTitle}" Text="{Binding Title}" />
-      <TextBlock Style="{StaticResource Caption}" Text="{Binding RouteText}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-    </StackPanel>
+      <!-- Route card: source → progress → target, with the item foldout -->
+      <Border Grid.Row="0" Style="{StaticResource Card}">
+        <StackPanel>
+          <Grid Margin="20">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="2*" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <DockPanel Grid.Column="0" VerticalAlignment="Center">
+              <Border Style="{StaticResource Tile}" Width="44" Height="44" CornerRadius="8" Margin="0,0,12,0">
+                <ui:SymbolIcon Symbol="{Binding SourceIcon}" FontSize="22" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+              </Border>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Style="{StaticResource RowTitle}" FontWeight="SemiBold" Text="{Binding SourceTitle}" />
+                <TextBlock Style="{StaticResource RowSub}" Text="{Binding SourcePath}" ToolTip="{Binding SourceFullPath}" />
+              </StackPanel>
+            </DockPanel>
 
-    <!-- Progress card -->
-    <Border Grid.Row="1" Style="{StaticResource Surface}" Padding="24,20">
-      <StackPanel>
-        <DockPanel>
-          <TextBlock DockPanel.Dock="Right" Style="{StaticResource Caption}" VerticalAlignment="Bottom" Margin="0,0,0,8">
-            <Run Text="Elapsed" /> <Run Text="{Binding ElapsedText, Mode=OneWay}" FontWeight="SemiBold" />
-          </TextBlock>
-          <StackPanel Orientation="Horizontal">
-            <TextBlock Style="{StaticResource BigNumber}" Text="{Binding PercentText}" Margin="0,0,16,0" />
-            <StackPanel VerticalAlignment="Center">
-              <TextBlock Style="{StaticResource Body}" Text="{Binding PhaseText}" FontWeight="SemiBold" />
-              <TextBlock Style="{StaticResource Caption}" Text="{Binding JobText}" Visibility="{Binding JobText, Converter={StaticResource Vis}}" />
+            <StackPanel Grid.Column="1" Margin="24,0" VerticalAlignment="Center">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Style="{StaticResource RowSub}" Text="{Binding EtaText}" />
+                <TextBlock Style="{StaticResource RowSub}" Text="{Binding SpeedText}" />
+              </DockPanel>
+              <ProgressBar Height="6" Margin="0,8" Maximum="100" Value="{Binding Progress, Mode=OneWay}" IsIndeterminate="{Binding IsIndeterminate}" />
+              <TextBlock Style="{StaticResource RowSub}" Text="{Binding SettingText}" />
             </StackPanel>
-          </StackPanel>
-        </DockPanel>
-        <ProgressBar Height="8" Margin="0,12,0,0" Maximum="100" Value="{Binding Progress, Mode=OneWay}" IsIndeterminate="{Binding IsIndeterminate}" />
 
-        <UniformGrid Columns="4" Margin="0,18,0,0">
-          <StackPanel>
-            <TextBlock Style="{StaticResource Caption}" Text="Copied" />
+            <DockPanel Grid.Column="2" VerticalAlignment="Center">
+              <Border DockPanel.Dock="Right" Style="{StaticResource Tile}" Width="44" Height="44" CornerRadius="8" Margin="12,0,0,0">
+                <ui:SymbolIcon Symbol="{Binding TargetIcon}" FontSize="22" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+              </Border>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Style="{StaticResource RowTitle}" FontWeight="SemiBold" Text="{Binding TargetTitle}" TextAlignment="Right" />
+                <TextBlock Style="{StaticResource RowSub}" Text="{Binding TargetPath}" ToolTip="{Binding TargetFullPath}" TextAlignment="Right" />
+              </StackPanel>
+            </DockPanel>
+          </Grid>
+
+          <!-- Foldout bar -->
+          <ToggleButton IsChecked="{Binding IsItemsOpen}" Cursor="Hand" Focusable="True" HorizontalAlignment="Stretch" Margin="0" Padding="0"
+                        AutomationProperties.Name="Show the items of this copy">
+            <ToggleButton.Template>
+              <ControlTemplate TargetType="ToggleButton">
+                <Border x:Name="Bd" Background="{DynamicResource ControlAltFillColorSecondaryBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="0,1,0,0" Height="40" Padding="20,0">
+                  <DockPanel VerticalAlignment="Center">
+                    <ui:SymbolIcon x:Name="Chev" Symbol="ChevronRight24" FontSize="12" Margin="0,0,10,0" RenderTransformOrigin="0.5,0.5"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                      <ui:SymbolIcon.RenderTransform><RotateTransform Angle="0" /></ui:SymbolIcon.RenderTransform>
+                    </ui:SymbolIcon>
+                    <TextBlock x:Name="Hint" DockPanel.Dock="Right" Style="{StaticResource RowSub}" Text="Show" />
+                    <TextBlock Style="{StaticResource RowTitle}" Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                      <Run Text="Items" /><Run Text=" · " /><Run Text="{Binding ItemsSummary, Mode=OneWay}" />
+                    </TextBlock>
+                  </DockPanel>
+                </Border>
+                <ControlTemplate.Triggers>
+                  <Trigger Property="IsChecked" Value="True">
+                    <Setter TargetName="Chev" Property="RenderTransform"><Setter.Value><RotateTransform Angle="90" /></Setter.Value></Setter>
+                    <Setter TargetName="Hint" Property="Text" Value="Hide" />
+                  </Trigger>
+                  <Trigger Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                  </Trigger>
+                </ControlTemplate.Triggers>
+              </ControlTemplate>
+            </ToggleButton.Template>
+          </ToggleButton>
+
+          <ItemsControl ItemsSource="{Binding Items}" Visibility="{Binding IsItemsOpen, Converter={StaticResource Vis}}">
+            <ItemsControl.Template>
+              <ControlTemplate TargetType="ItemsControl">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="200"><ItemsPresenter /></ScrollViewer>
+              </ControlTemplate>
+            </ItemsControl.Template>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <StackPanel>
+                  <Border Style="{StaticResource RowDivider}" />
+                  <Grid Height="40" Margin="20,0">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="180" />
+                      <ColumnDefinition Width="150" />
+                      <ColumnDefinition Width="80" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Style="{StaticResource RowTitle}" FontSize="13" Text="{Binding Name}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <ProgressBar Grid.Column="1" Height="4" Maximum="1" Value="{Binding Fraction, Mode=OneWay}" VerticalAlignment="Center" Margin="0,0,16,0" />
+                    <TextBlock Grid.Column="2" Style="{StaticResource RowSub}" Text="{Binding CopiedText}" TextAlignment="Right" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="3" x:Name="State" Style="{StaticResource RowSub}" Text="{Binding StateText}" TextAlignment="Right" VerticalAlignment="Center" />
+                  </Grid>
+                </StackPanel>
+                <DataTemplate.Triggers>
+                  <DataTrigger Binding="{Binding IsActive}" Value="True">
+                    <Setter TargetName="State" Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                  </DataTrigger>
+                </DataTemplate.Triggers>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <!-- Big number + stats -->
+      <DockPanel Grid.Row="1" Margin="0,24,0,0">
+        <UniformGrid DockPanel.Dock="Right" Columns="3" VerticalAlignment="Bottom" Margin="0,0,0,8">
+          <StackPanel Margin="32,0,0,0">
+            <TextBlock Style="{StaticResource RowSub}" Text="Copied" />
             <TextBlock Style="{StaticResource Stat}" Text="{Binding BytesText}" />
           </StackPanel>
-          <StackPanel>
-            <TextBlock Style="{StaticResource Caption}" Text="Files" />
+          <StackPanel Margin="32,0,0,0">
+            <TextBlock Style="{StaticResource RowSub}" Text="Files" />
             <TextBlock Style="{StaticResource Stat}" Text="{Binding FilesText}" />
           </StackPanel>
-          <StackPanel>
-            <TextBlock Style="{StaticResource Caption}" Text="Speed" />
-            <TextBlock Style="{StaticResource Stat}" Text="{Binding SpeedText}" />
-          </StackPanel>
-          <StackPanel>
-            <TextBlock Style="{StaticResource Caption}" Text="Time left" />
-            <TextBlock Style="{StaticResource Stat}" Text="{Binding EtaText}" />
+          <StackPanel Margin="32,0,0,0">
+            <TextBlock Style="{StaticResource RowSub}" Text="Elapsed" />
+            <TextBlock Style="{StaticResource Stat}" Text="{Binding ElapsedText}" />
           </StackPanel>
         </UniformGrid>
-      </StackPanel>
-    </Border>
+        <StackPanel VerticalAlignment="Bottom">
+          <TextBlock Style="{StaticResource RowSub}" Text="{Binding Title}" />
+          <TextBlock Text="{Binding PercentText}" FontSize="56" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                     Visibility="{Binding PercentText, Converter={StaticResource Vis}}" />
+          <TextBlock Style="{StaticResource Body}" Text="{Binding PhaseText}" Margin="0,4,0,0"
+                     Visibility="{Binding PercentText, Converter={StaticResource NotVis}}" />
+        </StackPanel>
+      </DockPanel>
 
-    <!-- Middle: throughput chart / benchmark / result -->
-    <Grid Grid.Row="2" Margin="0,16,0,0">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="*" />
-        <ColumnDefinition Width="340" />
-      </Grid.ColumnDefinitions>
-
-      <Border Grid.Column="0" Style="{StaticResource Surface}" Margin="0,0,16,0">
-        <DockPanel>
-          <DockPanel DockPanel.Dock="Top">
-            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Caption}" Text="{Binding SettingText}" VerticalAlignment="Center" />
-            <TextBlock Style="{StaticResource SectionTitle}" Text="Throughput" />
+      <!-- Tuning / result -->
+      <StackPanel Grid.Row="2">
+        <Border Style="{StaticResource Card}" Padding="20,16" Margin="0,24,0,0" Visibility="{Binding IsTuning, Converter={StaticResource Vis}}">
+          <DockPanel>
+            <ui:Button DockPanel.Dock="Right" Content="Skip" Command="{Binding SkipBenchmarkCommand}" VerticalAlignment="Center" />
+            <ui:ProgressRing IsIndeterminate="True" Width="18" Height="18" Margin="0,0,14,0" VerticalAlignment="Center" />
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Style="{StaticResource RowTitle}" Text="{Binding PhaseText}" />
+              <TextBlock Style="{StaticResource RowSub}" TextWrapping="Wrap" TextTrimming="None"
+                         Text="Copying a sample of your files with a few settings into a temporary folder on the target. It's deleted afterwards." />
+            </StackPanel>
           </DockPanel>
-          <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Caption}" Text="{Binding CurrentFile}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
-                     Margin="0,8,0,0" FontFamily="{StaticResource MonoFont}" FontSize="11" />
-          <c:Sparkline Values="{Binding SpeedHistory}" Stroke="{DynamicResource AccentTextFillColorPrimaryBrush}" Margin="0,12,0,0" MinHeight="80" />
+        </Border>
+
+        <Border Style="{StaticResource Card}" Padding="20,16" Margin="0,24,0,0" Visibility="{Binding IsDone, Converter={StaticResource Vis}}">
+          <DockPanel>
+            <Grid DockPanel.Dock="Left" Margin="0,0,14,0" VerticalAlignment="Top">
+              <ui:SymbolIcon Symbol="CheckmarkCircle24" FontSize="24" Filled="True" Foreground="{DynamicResource SystemFillColorSuccessBrush}"
+                             Visibility="{Binding ResultOk, Converter={StaticResource Vis}}" />
+              <ui:SymbolIcon Symbol="ErrorCircle24" FontSize="24" Filled="True" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                             Visibility="{Binding ResultFailed, Converter={StaticResource Vis}}" />
+            </Grid>
+            <StackPanel>
+              <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding ResultHeadline}" TextWrapping="Wrap" />
+              <TextBlock Style="{StaticResource RowSub}" Text="{Binding ResultStats}" Margin="0,4,0,0" />
+              <ItemsControl ItemsSource="{Binding ResultLines}" Margin="0,6,0,0">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate><TextBlock Style="{StaticResource Caption}" Text="{Binding}" Margin="0,2" /></DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <ItemsControl ItemsSource="{Binding BenchmarkLines}" Margin="0,6,0,0" Visibility="{Binding BenchmarkLines.Count, Converter={StaticResource Vis}}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate><TextBlock Style="{StaticResource Caption}" Text="{Binding StringFormat=Benchmark: {0}}" Margin="0,1" /></DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </DockPanel>
+        </Border>
+      </StackPanel>
+
+      <!-- Throughput -->
+      <Border Grid.Row="3" Style="{StaticResource Card}" Padding="20,14" Margin="0,24,0,0">
+        <DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <TextBlock DockPanel.Dock="Right" Style="{StaticResource RowSub}" Text="{Binding PeakText}" />
+            <TextBlock Style="{StaticResource RowSub}" Text="Throughput" />
+          </DockPanel>
+          <c:Sparkline Values="{Binding SpeedHistory}" Stroke="{DynamicResource AccentTextFillColorPrimaryBrush}" Height="64" />
         </DockPanel>
       </Border>
 
-      <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
-        <StackPanel>
-          <!-- Result card -->
-          <Border Style="{StaticResource Surface}" Margin="0,0,0,12" Visibility="{Binding IsDone, Converter={StaticResource Vis}}">
-            <StackPanel>
-              <StackPanel Orientation="Horizontal">
-                <ui:SymbolIcon Symbol="CheckmarkCircle24" FontSize="26" Filled="True" Foreground="{DynamicResource SystemFillColorSuccessBrush}"
-                               Visibility="{Binding ResultOk, Converter={StaticResource Vis}}" Margin="0,0,10,0" />
-                <ui:SymbolIcon Symbol="ErrorCircle24" FontSize="26" Filled="True" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
-                               Visibility="{Binding ResultFailed, Converter={StaticResource Vis}}" Margin="0,0,10,0" />
-                <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding ResultHeadline}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="260" />
-              </StackPanel>
-              <TextBlock Style="{StaticResource Caption}" Text="{Binding ResultStats}" Margin="0,8,0,0" />
-              <ItemsControl ItemsSource="{Binding ResultLines}" Margin="0,8,0,0">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate><TextBlock Style="{StaticResource Body}" Text="{Binding}" Margin="0,2" /></DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
+      <!-- Activity -->
+      <Border Grid.Row="4" Style="{StaticResource Card}" Margin="0,16,0,0">
+        <DockPanel>
+          <Border DockPanel.Dock="Top" Height="44" Padding="12,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <RadioButton Style="{StaticResource TabPill}" GroupName="Act" Content="Recent files"
+                           IsChecked="{Binding ShowProblems, Converter={StaticResource Not}}" />
+              <RadioButton Style="{StaticResource TabPill}" GroupName="Act" IsChecked="{Binding ShowProblems}">
+                <TextBlock><Run Text="Problems " /><Run Text="{Binding ErrorCount, Mode=OneWay}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" /></TextBlock>
+              </RadioButton>
             </StackPanel>
           </Border>
 
-          <!-- Benchmark -->
-          <Border Style="{StaticResource Surface}" Margin="0,0,0,12" Visibility="{Binding BenchmarkLines.Count, Converter={StaticResource Vis}}">
-            <StackPanel>
-              <TextBlock Style="{StaticResource SectionTitle}" Text="Benchmark" />
-              <ItemsControl ItemsSource="{Binding BenchmarkLines}" Margin="0,8,0,0">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate><TextBlock Style="{StaticResource Caption}" Text="{Binding}" Margin="0,1" /></DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </StackPanel>
-          </Border>
-          <Border Style="{StaticResource Surface}" Margin="0,0,0,12" Visibility="{Binding IsTuning, Converter={StaticResource Vis}}">
-            <StackPanel>
-              <StackPanel Orientation="Horizontal">
-                <ui:ProgressRing IsIndeterminate="True" Width="18" Height="18" Margin="0,0,10,0" />
-                <TextBlock Style="{StaticResource SectionTitle}" Text="Benchmarking" VerticalAlignment="Center" />
-              </StackPanel>
-              <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0"
-                         Text="Copying a sample of your files with different settings into a temporary folder on the target. It's deleted afterwards." />
-              <ui:Button Content="Skip" Command="{Binding SkipBenchmarkCommand}" Margin="0,10,0,0" />
-            </StackPanel>
-          </Border>
-
-          <!-- Errors -->
-          <Border Style="{StaticResource Surface}" Visibility="{Binding ErrorCount, Converter={StaticResource Vis}}">
-            <StackPanel>
-              <StackPanel Orientation="Horizontal">
-                <ui:SymbolIcon Symbol="Warning24" Foreground="{DynamicResource SystemFillColorCautionBrush}" Margin="0,0,8,0" />
-                <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding ErrorCount, StringFormat={}{0} problems}" />
-              </StackPanel>
-              <ItemsControl ItemsSource="{Binding Errors}" Margin="0,8,0,0">
-                <ItemsControl.ItemTemplate>
+          <Grid>
+            <!-- Recent files -->
+            <Grid Visibility="{Binding ShowProblems, Converter={StaticResource NotVis}}">
+              <TextBlock Style="{StaticResource RowSub}" Margin="20,12" Text="Files show up here as robocopy finishes them."
+                         Visibility="{Binding RecentFiles.Count, Converter={StaticResource NotVis}}" />
+              <ListBox ItemsSource="{Binding RecentFiles}" Background="Transparent" BorderThickness="0" Focusable="False"
+                       ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemContainerStyle>
+                  <Style TargetType="ListBoxItem">
+                    <Setter Property="Focusable" Value="False" />
+                    <Setter Property="Template">
+                      <Setter.Value>
+                        <ControlTemplate TargetType="ListBoxItem"><ContentPresenter /></ControlTemplate>
+                      </Setter.Value>
+                    </Setter>
+                  </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
                   <DataTemplate>
-                    <StackPanel Margin="0,4">
-                      <TextBlock Style="{StaticResource Body}" Text="{Binding Path}" FontSize="12" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                      <TextBlock Style="{StaticResource Caption}">
-                        <Run Text="{Binding Message, Mode=OneWay}" /> <Run Text="{Binding Code, StringFormat=(error {0}), Mode=OneWay}" />
-                      </TextBlock>
-                    </StackPanel>
+                    <DockPanel Height="36" Margin="20,0">
+                      <ui:SymbolIcon Symbol="Checkmark24" FontSize="14" Margin="0,0,12,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                      <TextBlock DockPanel.Dock="Right" Style="{StaticResource RowSub}" Text="{Binding SizeText}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                      <TextBlock Style="{StaticResource RowTitle}" FontSize="13" Text="{Binding Name}" VerticalAlignment="Center" />
+                    </DockPanel>
                   </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </StackPanel>
-          </Border>
-        </StackPanel>
-      </ScrollViewer>
-    </Grid>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </Grid>
 
-    <!-- Buttons -->
-    <Border Grid.Row="3" Style="{StaticResource Surface}" Margin="0,16,0,0" Padding="16,12">
-      <DockPanel>
+            <!-- Problems -->
+            <Grid Visibility="{Binding ShowProblems, Converter={StaticResource Vis}}">
+              <TextBlock Style="{StaticResource RowSub}" Margin="20,12" Text="No problems so far."
+                         Visibility="{Binding ErrorCount, Converter={StaticResource NotVis}}" />
+              <ListBox ItemsSource="{Binding Errors}" Background="Transparent" BorderThickness="0" Focusable="False"
+                       ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemContainerStyle>
+                  <Style TargetType="ListBoxItem">
+                    <Setter Property="Template">
+                      <Setter.Value>
+                        <ControlTemplate TargetType="ListBoxItem"><ContentPresenter /></ControlTemplate>
+                      </Setter.Value>
+                    </Setter>
+                  </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <DockPanel Margin="20,8">
+                      <ui:SymbolIcon Symbol="Warning24" FontSize="14" Margin="0,2,12,0" VerticalAlignment="Top"
+                                     Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                      <StackPanel>
+                        <TextBlock Style="{StaticResource RowTitle}" FontSize="13" Text="{Binding Path}" />
+                        <TextBlock Style="{StaticResource RowSub}" TextWrapping="Wrap" TextTrimming="None">
+                          <Run Text="{Binding Message, Mode=OneWay}" /> <Run Text="{Binding Code, StringFormat=(error {0}), Mode=OneWay}" />
+                        </TextBlock>
+                      </StackPanel>
+                    </DockPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </Grid>
+          </Grid>
+        </DockPanel>
+      </Border>
+
+      <!-- Footer -->
+      <DockPanel Grid.Row="5" Margin="0,16,0,0">
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding IsRunning, Converter={StaticResource Vis}}">
-          <ui:Button Content="{Binding PauseLabel}" Icon="{ui:SymbolIcon Pause24}" Command="{Binding PauseResumeCommand}" Margin="0,0,10,0" Padding="18,10"
+          <ui:Button Content="{Binding PauseLabel}" Icon="{ui:SymbolIcon Pause24}" Command="{Binding PauseResumeCommand}" Margin="0,0,8,0"
                      Visibility="{Binding IsCopying, Converter={StaticResource Vis}}" />
-          <ui:Button Content="Cancel" Icon="{ui:SymbolIcon Dismiss24}" Command="{Binding CancelCommand}" Appearance="Secondary" Padding="18,10" />
+          <ui:Button Content="Cancel" Icon="{ui:SymbolIcon Dismiss24}" Command="{Binding CancelCommand}" />
         </StackPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding IsDone, Converter={StaticResource Vis}}">
-          <ui:Button Content="Open log" Icon="{ui:SymbolIcon DocumentText24}" Command="{Binding OpenLogCommand}" Margin="0,0,10,0" Padding="16,10" />
-          <ui:Button Content="Open target" Icon="{ui:SymbolIcon FolderOpen24}" Command="{Binding OpenTargetCommand}" Margin="0,0,10,0" Padding="16,10" />
-          <ui:Button Content="Run again" Icon="{ui:SymbolIcon ArrowClockwise24}" Command="{Binding RunAgainCommand}" Margin="0,0,10,0" Padding="16,10" />
-          <ui:Button Content="Done" Appearance="Primary" Command="{Binding DoneCommand}" Padding="22,10" />
+          <ui:Button Content="Open log" Command="{Binding OpenLogCommand}" Margin="0,0,8,0" />
+          <ui:Button Content="Open target" Command="{Binding OpenTargetCommand}" Margin="0,0,8,0" />
+          <ui:Button Content="Run again" Command="{Binding RunAgainCommand}" Margin="0,0,8,0" />
+          <ui:Button Content="Done" Appearance="Primary" Command="{Binding DoneCommand}" Padding="20,6" />
         </StackPanel>
-        <TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center"
-                   Text="Your PC won't go to sleep while this runs. Closing RGUI stops the copy." />
+        <TextBlock Style="{StaticResource RowSub}" VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="None" Margin="0,0,16,0"
+                   Text="The PC stays awake while this runs. Closing RGUI stops the copy." />
       </DockPanel>
-    </Border>
-  </Grid>
+    </Grid>
+  </ScrollViewer>
 </UserControl>

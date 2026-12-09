@@ -46,18 +46,19 @@ public sealed class EnumBoolConverter : IValueConverter
 
 public sealed class DeviceClassToSymbolConverter : IValueConverter
 {
-    public object Convert(object value, Type t, object p, CultureInfo c) => value is DeviceClass d ? Symbol(d) : SymbolRegular.HardDrive24;
+    public object Convert(object value, Type t, object p, CultureInfo c) => value is DeviceClass d ? Symbol(d) : SymbolRegular.HardDrive20;
 
+    // Note: WPF-UI can't draw icons above U+FFFF (e.g. HardDrive24), so HardDrive20 is used.
     public static SymbolRegular Symbol(DeviceClass d) => d switch
     {
         DeviceClass.NvmeSsd or DeviceClass.SataSsd => SymbolRegular.Storage24,
-        DeviceClass.Hdd => SymbolRegular.HardDrive24,
+        DeviceClass.Hdd => SymbolRegular.HardDrive20,
         DeviceClass.UsbFlash or DeviceClass.UsbSsd or DeviceClass.UsbHdd => SymbolRegular.UsbStick24,
         DeviceClass.SdCard => SymbolRegular.UsbStick24,
         DeviceClass.NetworkWifi => SymbolRegular.Wifi124,
         DeviceClass.NetworkFast or DeviceClass.NetworkGigabit or DeviceClass.NetworkSlow or DeviceClass.NetworkUnknown => SymbolRegular.Server24,
         DeviceClass.Virtual => SymbolRegular.Cloud24,
-        _ => SymbolRegular.HardDrive24,
+        _ => SymbolRegular.HardDrive20,
     };
 
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();

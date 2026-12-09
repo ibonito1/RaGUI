@@ -63,7 +63,7 @@
     </Style>
   </UserControl.Resources>
 
-  <Grid Margin="20,4,20,16">
+  <Grid Margin="16,16,16,16">
     <Grid.RowDefinitions>
       <RowDefinition Height="*" MinHeight="200" />
       <RowDefinition Height="Auto" />

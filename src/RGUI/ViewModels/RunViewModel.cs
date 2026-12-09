@@ -11,16 +11,36 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using RGUI.Core;
+using RGUI.Core.Hardware;
 using RGUI.Core.Jobs;
 using RGUI.Core.Native;
 using RGUI.Core.Robocopy;
 using RGUI.Core.Run;
 using RGUI.Core.Tuning;
+using RGUI.Infrastructure;
 using RGUI.Services;
+using Wpf.Ui.Controls;
 
 namespace RGUI.ViewModels;
 
 public enum RunPhase { Tuning, Copying, Done }
+
+/// <summary>One item of the batch in the foldout list.</summary>
+public partial class JobRow : ObservableObject
+{
+    public JobRow(string name) => Name = name;
+    public string Name { get; }
+    [ObservableProperty] private double fraction;
+    [ObservableProperty] private string copiedText = "";
+    [ObservableProperty] private string stateText = "Waiting";
+    [ObservableProperty] private bool isActive;
+}
+
+public sealed class RecentRow
+{
+    public string Name { get; init; } = "";
+    public string SizeText { get; init; } = "";
+}
 
 public partial class RunViewModel : ObservableObject
 {
@@ -45,7 +65,63 @@ public partial class RunViewModel : ObservableObject
         title = batch.Operation switch { Operation.Move => "Moving", Operation.Mirror => "Mirroring", _ => "Copying" };
         RouteText = jobs.Count == 1 ? $"{jobs[0].Command.Source}  →  {jobs[0].Command.Target}" : $"{jobs.Count} jobs  →  {jobs[0].Command.Target}";
         settingText = batch.ApplyTuning ? batch.Plan.Setting.Describe() : "your own settings";
+
+        SourceTitle = batch.Source?.Class.DisplayName() ?? "Source";
+        TargetTitle = batch.Target?.Class.DisplayName() ?? "Target";
+        SourceIcon = batch.Source is { } s ? DeviceClassToSymbolConverter.Symbol(s.Class) : SymbolRegular.Folder24;
+        TargetIcon = batch.Target is { } t ? DeviceClassToSymbolConverter.Symbol(t.Class) : SymbolRegular.FolderOpen24;
+        SourceFullPath = jobs.Count == 1 ? jobs[0].Command.Source : CommonDir(jobs.Select(j => j.Command.Source));
+        TargetFullPath = jobs.Count == 1 ? jobs[0].Command.Target : CommonDir(jobs.Select(j => j.Command.Target));
+        SourcePath = CompactPath(SourceFullPath);
+        TargetPath = CompactPath(TargetFullPath);
+        foreach (var i in batch.Items)
+        {
+            var label = i.Job.Label;
+            var arrow = label.IndexOf(" → ", StringComparison.Ordinal);
+            Items.Add(new JobRow(arrow > 0 ? label.Substring(0, arrow) : label));
+        }
+        isItemsOpen = batch.Items.Count > 1;
+        itemsSummary = batch.Items.Count == 1 ? "1 item" : $"{batch.Items.Count} items";
     }
+
+    /// <summary>"C:\Users\me\…\Footage\Day 14" — keeps the root and the last two folders.</summary>
+    private static string CompactPath(string path)
+    {
+        if (path.Length <= 36) return path;
+        var parts = path.TrimEnd('\\').Split('\\');
+        if (parts.Length <= 3) return path;
+        return parts[0] + "\\…\\" + parts[parts.Length - 2] + "\\" + parts[parts.Length - 1];
+    }
+
+    private static string CommonDir(IEnumerable<string> paths)
+    {
+        string? common = null;
+        foreach (var p in paths)
+        {
+            var dir = p.TrimEnd('\\');
+            if (common is null) { common = dir; continue; }
+            while (common.Length > 0 && !(dir.Equals(common, StringComparison.OrdinalIgnoreCase) || dir.StartsWith(common + "\\", StringComparison.OrdinalIgnoreCase)))
+                common = Path.GetDirectoryName(common) ?? "";
+        }
+        return string.IsNullOrEmpty(common) ? "several places" : common!;
+    }
+
+    public string SourceTitle { get; }
+    public string TargetTitle { get; }
+    public string SourcePath { get; }
+    public string TargetPath { get; }
+    public string SourceFullPath { get; }
+    public string TargetFullPath { get; }
+    public SymbolRegular SourceIcon { get; }
+    public SymbolRegular TargetIcon { get; }
+    public ObservableCollection<JobRow> Items { get; } = new();
+    public ObservableCollection<RecentRow> RecentFiles { get; } = new();
+    [ObservableProperty] private bool isItemsOpen;
+    [ObservableProperty] private string itemsSummary;
+    [ObservableProperty] private bool showProblems;
+    [ObservableProperty] private string peakText = "";
+    private int _recentVersion = -1;
+    private double _peak;
 
     [ObservableProperty] private string title;
     public string RouteText { get; }
@@ -161,6 +237,19 @@ public partial class RunViewModel : ObservableObject
             if (_speeds.Count > 240) _speeds.RemoveAt(0);
             SpeedHistory = _speeds.ToArray();
         }
+        UpdateItems(s);
+        if (_run.RecentVersion != _recentVersion)
+        {
+            _recentVersion = _run.RecentVersion;
+            RecentFiles.Clear();
+            foreach (var f in _run.RecentFiles().Take(20))
+                RecentFiles.Add(new RecentRow { Name = ShortName(f.Path), SizeText = f.Size > 0 ? Format.Bytes(f.Size) : "" });
+        }
+        if (s.Current.BytesPerSecond > _peak)
+        {
+            _peak = s.Current.BytesPerSecond;
+            PeakText = $"peak {Format.Speed(_peak)}";
+        }
         if (Errors.Count != s.Errors)
         {
             Errors.Clear();
@@ -169,6 +258,48 @@ public partial class RunViewModel : ObservableObject
         _main.TaskbarState = IsPaused ? TaskbarItemProgressState.Paused : s.Errors > 0 ? TaskbarItemProgressState.Error : TaskbarItemProgressState.Normal;
         _main.TaskbarValue = frac;
     }
+
+    private void UpdateItems(BatchSnapshot s)
+    {
+        if (_run is null) return;
+        var jobs = _run.Jobs();
+        int running = 0, done = 0;
+        for (int i = 0; i < jobs.Count && i < Items.Count; i++)
+        {
+            var j = jobs[i];
+            var row = Items[i];
+            row.Fraction = j.Fraction;
+            row.IsActive = j.State == JobState.Running;
+            row.StateText = j.State switch
+            {
+                JobState.Running => IsPaused ? "Paused" : "Copying",
+                JobState.Done => _batch.Items[i].Job.CanRename ? "Moved" : "Done",
+                JobState.Failed => "Problems",
+                JobState.Skipped => "Not run",
+                _ => "Waiting",
+            };
+            row.CopiedText = j.BytesExpected > 0
+                ? (j.State == JobState.Waiting ? Format.Bytes(j.BytesExpected) : $"{Format.Bytes(j.BytesDone)} of {Format.Bytes(j.BytesExpected)}")
+                : j.State == JobState.Done ? "" : "nothing to copy";
+            if (j.State == JobState.Running) running++;
+            if (j.State is JobState.Done or JobState.Failed) done++;
+        }
+        ItemsSummary = Items.Count == 1 ? "1 item"
+            : running > 0 ? $"{done + 1} of {Items.Count} copying" : $"{done} of {Items.Count} done";
+    }
+
+    private string ShortName(string path)
+    {
+        foreach (var j in _jobs)
+        {
+            var src = j.Command.Source.TrimEnd('\\') + "\\";
+            if (path.StartsWith(src, StringComparison.OrdinalIgnoreCase)) return path.Substring(src.Length);
+        }
+        return Path.GetFileName(path);
+    }
+
+    [RelayCommand]
+    private void ToggleItems() => IsItemsOpen = !IsItemsOpen;
 
     private void Finish()
     {

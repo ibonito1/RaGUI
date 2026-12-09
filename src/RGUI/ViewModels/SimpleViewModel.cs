@@ -27,8 +27,9 @@ public sealed class SourceItem
         IsFolder = Directory.Exists(path);
         Name = System.IO.Path.GetFileName(path.TrimEnd('\\'));
         if (string.IsNullOrEmpty(Name)) Name = path;
-        try { Detail = IsFolder ? System.IO.Path.GetDirectoryName(path.TrimEnd('\\')) ?? path : Format.Bytes(new FileInfo(path).Length); }
-        catch (Exception) { Detail = ""; }
+        var parent = System.IO.Path.GetDirectoryName(path.TrimEnd('\\')) ?? path;
+        try { Detail = IsFolder ? $"Folder in {parent}" : $"{Format.Bytes(new FileInfo(path).Length)} · {parent}"; }
+        catch (Exception) { Detail = parent; }
     }
 
     public string Path { get; }
@@ -104,8 +105,82 @@ public partial class SimpleViewModel : ObservableObject
         }
     }
 
-    public string FreeSpaceText => TargetDrive is { TotalBytes: > 0 } d ? $"{Format.Bytes(d.FreeBytes)} free of {Format.Bytes(d.TotalBytes)}" : "";
+    public string FreeSpaceText => TargetDrive is { TotalBytes: > 0 } d ? $"{Format.Bytes(d.FreeBytes)} of {Format.Bytes(d.TotalBytes)}" : "";
     public double TargetUsedFraction => TargetDrive is { TotalBytes: > 0 } d ? 1 - (double)d.FreeBytes / d.TotalBytes : 0;
+
+    // Drive header rows of the From / To cards.
+    public SymbolRegular SourceIcon => SourceDrive is { } d ? DeviceClassToSymbolConverter.Symbol(d.Class) : SymbolRegular.Folder24;
+    public SymbolRegular TargetIcon => TargetDrive is { } d ? DeviceClassToSymbolConverter.Symbol(d.Class) : SymbolRegular.FolderOpen24;
+    public string SourceTitle => SourceDrive is { } d ? d.Class.DisplayName() : HasSources ? "Reading drive…" : "Nothing added yet";
+    public string SourceDetail => SourceDrive is { } d ? DriveLine(d) : "Drop files or folders anywhere in this window";
+    public string TargetTitle => TargetDrive is { } d ? d.Class.DisplayName() : HasTarget ? "Reading drive…" : "No folder yet";
+    public string TargetDetail => TargetDrive is { } d ? DriveLine(d) : "Drop a folder on this card, or choose one";
+
+    /// <summary>A rough expectation for the pair, from the slower of the two drive types.</summary>
+    public string SpeedHint
+    {
+        get
+        {
+            if (SourceDrive is null || TargetDrive is null) return "";
+            var mbps = Math.Min(SourceDrive.Class.TypicalMBps(), TargetDrive.Class.TypicalMBps());
+            return mbps > 0 ? $"≈ {mbps:0} MB/s" : "";
+        }
+    }
+
+    public bool Tune
+    {
+        get => AppServices.Config.Settings.AutoTune;
+        set
+        {
+            if (AppServices.Config.Settings.AutoTune == value) return;
+            AppServices.Config.Settings.AutoTune = value;
+            AppServices.Config.TrySave();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(TuneHint));
+            OnPropertyChanged(nameof(PlanHint));
+        }
+    }
+
+    public string TuneHint => !Tune ? "Use your default robocopy options as they are"
+        : AppServices.Config.Settings.Benchmark ? "Pick threads for these drives; benchmark big jobs first"
+        : "Pick threads and buffering for these drives";
+
+    public string PlanHint => !CanStart ? "Add something to copy and a target folder"
+        : SourceDrive is not null && TargetDrive is not null
+            ? $"{SourceDrive.Class.DisplayName()} → {TargetDrive.Class.DisplayName()}" + (Tune ? " · tuned for this pair" : "")
+            : "Reading drives…";
+
+    private static string DriveLine(DriveProfile d)
+    {
+        var parts = new System.Collections.Generic.List<string>();
+        if (d.IsNetwork)
+        {
+            if (d.Server is not null) parts.Add(d.Server);
+            if (d.LinkSpeedBitsPerSec > 0) parts.Add((d.Wireless ? "Wi-Fi " : "Ethernet ") + DriveProfile.FormatLink(d.LinkSpeedBitsPerSec));
+        }
+        else
+        {
+            if (d.VolumeRoot.Length > 0) parts.Add(d.VolumeRoot.TrimEnd('\\'));
+            if (!string.IsNullOrWhiteSpace(d.Model)) parts.Add(d.Model.Trim());
+        }
+        if (!string.IsNullOrWhiteSpace(d.FileSystem)) parts.Add(d.FileSystem);
+        return string.Join(" · ", parts);
+    }
+
+    partial void OnSourceDriveChanged(DriveProfile? value) => NotifyDrives();
+    partial void OnTargetDriveChanged(DriveProfile? value) => NotifyDrives();
+
+    private void NotifyDrives()
+    {
+        OnPropertyChanged(nameof(SourceIcon));
+        OnPropertyChanged(nameof(TargetIcon));
+        OnPropertyChanged(nameof(SourceTitle));
+        OnPropertyChanged(nameof(SourceDetail));
+        OnPropertyChanged(nameof(TargetTitle));
+        OnPropertyChanged(nameof(TargetDetail));
+        OnPropertyChanged(nameof(SpeedHint));
+        OnPropertyChanged(nameof(PlanHint));
+    }
 
     partial void OnTargetChanged(string value)
     {
@@ -135,6 +210,7 @@ public partial class SimpleViewModel : ObservableObject
         OnPropertyChanged(nameof(HasSingleFolder));
         OnPropertyChanged(nameof(SourceSummary));
         OnPropertyChanged(nameof(ResultPath));
+        NotifyDrives();
         StartCommand.NotifyCanExecuteChanged();
     }
 

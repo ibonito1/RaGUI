@@ -125,6 +125,25 @@ public sealed class JobOutcome
     public TimeSpan Elapsed { get; init; }
 }
 
+/// <summary>A file robocopy reported as copied, newest first.</summary>
+public sealed class RecentFile
+{
+    public string Path { get; init; } = "";
+    public long Size { get; init; }
+}
+
+public enum JobState { Waiting, Running, Done, Failed, Skipped }
+
+/// <summary>Progress of one job of a batch.</summary>
+public sealed class JobProgress
+{
+    public int Index { get; init; }
+    public long BytesDone { get; init; }
+    public long BytesExpected { get; init; }
+    public JobState State { get; init; }
+    public double Fraction => State == JobState.Done ? 1 : BytesExpected > 0 ? Math.Min(1, (double)BytesDone / BytesExpected) : 0;
+}
+
 /// <summary>Runs a prepared batch job by job.</summary>
 public sealed class BatchRun
 {
@@ -138,6 +157,10 @@ public sealed class BatchRun
     private int _errorsBefore;
     private volatile bool _cancelled;
     private bool _paused;
+    private bool _finished;
+    private readonly LinkedList<RecentFile> _recent = new();
+    private int _recentVersion;
+    private const int RecentMax = 50;
 
     public BatchRun(BatchPreview batch, AppConfig config)
     {
@@ -171,11 +194,11 @@ public sealed class BatchRun
                 try
                 {
                     JobPlanner.Rename(item.Job);
-                    Outcomes.Add(new JobOutcome { Job = item.Job, Exit = new ExitCode(1), Renamed = true, Elapsed = sw.Elapsed });
+                    lock (_lock) Outcomes.Add(new JobOutcome { Job = item.Job, Exit = new ExitCode(1), Renamed = true, Elapsed = sw.Elapsed });
                 }
                 catch (Exception e)
                 {
-                    Outcomes.Add(new JobOutcome { Job = item.Job, Exit = new ExitCode(16), RenameError = e.Message, Elapsed = sw.Elapsed });
+                    lock (_lock) Outcomes.Add(new JobOutcome { Job = item.Job, Exit = new ExitCode(16), RenameError = e.Message, Elapsed = sw.Elapsed });
                 }
                 continue;
             }
@@ -187,7 +210,7 @@ public sealed class BatchRun
                 ExpectedBytes = item.Preview?.BytesToCopy ?? 0,
                 ExpectedFiles = item.Preview?.FilesToCopy ?? 0,
             };
-            var run = RoboRun.Start(req);
+            var run = RoboRun.Start(req, OnEntry);
             lock (_lock)
             {
                 _current = run;
@@ -201,14 +224,61 @@ public sealed class BatchRun
                 _filesBefore += snap.FilesDone;
                 _errorsBefore += snap.ErrorCount;
                 _current = null;
+                Outcomes.Add(new JobOutcome
+                {
+                    Job = item.Job, Exit = exit, Errors = run.Errors, LogPath = req.LogPath, Bytes = snap.BytesDone, Elapsed = snap.Elapsed,
+                });
             }
-            Outcomes.Add(new JobOutcome
-            {
-                Job = item.Job, Exit = exit, Errors = run.Errors, LogPath = req.LogPath, Bytes = snap.BytesDone, Elapsed = snap.Elapsed,
-            });
             run.Dispose();
         }
         _clock.Stop();
+        lock (_lock) _finished = true;
+    }
+
+    private void OnEntry(LogEntry e)
+    {
+        if (e.Kind != LogEntryKind.File || e.IsExtra || e.Path.Length == 0) return;
+        lock (_lock)
+        {
+            _recent.AddFirst(new RecentFile { Path = e.Path, Size = e.Size });
+            if (_recent.Count > RecentMax) _recent.RemoveLast();
+            _recentVersion++;
+        }
+    }
+
+    /// <summary>Changes whenever a new file shows up in <see cref="RecentFiles"/>.</summary>
+    public int RecentVersion { get { lock (_lock) return _recentVersion; } }
+
+    /// <summary>The most recently copied files, newest first.</summary>
+    public IReadOnlyList<RecentFile> RecentFiles() { lock (_lock) return _recent.ToList(); }
+
+    /// <summary>Progress of every job, in batch order.</summary>
+    public IReadOnlyList<JobProgress> Jobs()
+    {
+        lock (_lock)
+        {
+            var list = new List<JobProgress>(_batch.Items.Count);
+            for (int i = 0; i < _batch.Items.Count; i++)
+            {
+                var item = _batch.Items[i];
+                long expected = item.Job.CanRename ? 0 : item.Preview?.BytesToCopy ?? 0;
+                if (i < Outcomes.Count)
+                {
+                    var o = Outcomes[i];
+                    var state = o.Exit.Cancelled ? JobState.Skipped : o.Exit.IsSuccess ? JobState.Done : JobState.Failed;
+                    list.Add(new JobProgress { Index = i, BytesDone = o.Renamed ? expected : o.Bytes, BytesExpected = expected, State = state });
+                }
+                else if (i == _index && !_finished && !_cancelled)
+                {
+                    list.Add(new JobProgress { Index = i, BytesDone = _current?.Snapshot().BytesDone ?? 0, BytesExpected = expected, State = JobState.Running });
+                }
+                else
+                {
+                    list.Add(new JobProgress { Index = i, BytesExpected = expected, State = _finished || _cancelled ? JobState.Skipped : JobState.Waiting });
+                }
+            }
+            return list;
+        }
     }
 
     public BatchSnapshot Snapshot()

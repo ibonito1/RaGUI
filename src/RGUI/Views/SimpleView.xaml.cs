@@ -1,6 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
-using RGUI.Core.Config;
+using System.Windows.Controls.Primitives;
 using RGUI.ViewModels;
 
 namespace RGUI.Views;
@@ -20,6 +20,7 @@ public partial class SimpleView : UserControl
         e.Handled = true;
     }
 
+    // Anywhere in the view adds to "From"; the To card handles its own drops.
     private void From_Drop(object sender, DragEventArgs e)
     {
         if (e.Data.GetData(DataFormats.FileDrop) is string[] paths) Vm?.AddSources(paths);
@@ -28,14 +29,20 @@ public partial class SimpleView : UserControl
     private void To_Drop(object sender, DragEventArgs e)
     {
         if (e.Data.GetData(DataFormats.FileDrop) is string[] paths) Vm?.SetTargetFromDrop(paths);
+        e.Handled = true;
     }
 
-    private void Recent_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void Recent_Click(object sender, RoutedEventArgs e)
     {
-        if (RecentBox.SelectedItem is RecentPair p)
+        if (Vm is not { } vm) return;
+        var menu = new ContextMenu { PlacementTarget = RecentButton, Placement = PlacementMode.Bottom };
+        foreach (var pair in vm.Recent)
         {
-            Vm?.UseRecentCommand.Execute(p);
-            RecentBox.SelectedItem = null;
+            var item = new MenuItem { Header = $"{pair.Source}  →  {pair.Target}" };
+            var p = pair;
+            item.Click += (_, _) => vm.UseRecentCommand.Execute(p);
+            menu.Items.Add(item);
         }
+        menu.IsOpen = true;
     }
 }
