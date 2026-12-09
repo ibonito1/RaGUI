@@ -22,8 +22,8 @@
             </ui:TextBox>
           </DockPanel>
           <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Caption}" Text="{Binding Status}" Margin="12,4,12,8" />
-          <ui:ListView ItemsSource="{Binding Entries}" SelectionMode="Extended" BorderThickness="0" Background="Transparent"
-                    VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+          <ui:ListView ScrollViewer.CanContentScroll="True" VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.IsVirtualizing="True" ItemsSource="{Binding Entries}" SelectionMode="Extended" BorderThickness="0" Background="Transparent"
+                    VirtualizingPanel.VirtualizationMode="Recycling"
                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                     SelectionChanged="Pane_SelectionChanged" MouseDoubleClick="Pane_DoubleClick" GotFocus="Pane_GotFocus"
                     KeyDown="Pane_KeyDown" AllowDrop="True" Drop="Pane_Drop">
@@ -34,6 +34,7 @@
                 <Setter Property="MinHeight" Value="26" />
               </Style>
             </ui:ListView.ItemContainerStyle>
+            <ui:ListView.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ui:ListView.ItemsPanel>
             <ui:ListView.ItemTemplate>
               <DataTemplate>
                 <DockPanel>
@@ -110,7 +111,7 @@
             <ui:TextBox PlaceholderText="Search options, e.g. threads, exclude, /XO…" Icon="{ui:SymbolIcon Search24}"
                         Text="{Binding OptionSearch, UpdateSourceTrigger=PropertyChanged}" />
           </DockPanel>
-          <ui:ListView ItemsSource="{Binding OptionsView}" BorderThickness="0" Background="Transparent"
+          <ui:ListView ScrollViewer.CanContentScroll="True" VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.IsVirtualizing="True" ItemsSource="{Binding OptionsView}" BorderThickness="0" Background="Transparent"
                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizingWhenGrouping="True">
             <ui:ListView.ItemContainerStyle>
               <Style TargetType="ui:ListViewItem" BasedOn="{StaticResource {x:Type ui:ListViewItem}}">
@@ -120,6 +121,7 @@
                 <Setter Property="MinHeight" Value="0" />
               </Style>
             </ui:ListView.ItemContainerStyle>
+            <ui:ListView.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ui:ListView.ItemsPanel>
             <ui:ListView.GroupStyle>
               <GroupStyle>
                 <GroupStyle.HeaderTemplate>

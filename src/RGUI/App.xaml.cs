@@ -59,7 +59,24 @@ public partial class App : Application
 
         // Developer snapshot mode: RGUI.exe --snap out.png [--page simple|preview|run|settings|advanced] [--source X --target Y]
         if (Arg("--snap") is { } snap)
-            _ = SnapAsync(vm, snap, Arg("--page") ?? "simple", Arg("--source"), Arg("--target"), Arg("--op"), Arg("--wait"));
+            _ = SnapAsync(vm, snap, Arg("--page") ?? "simple", Arg("--source"), Arg("--target"), Arg("--op"), Arg("--wait"), e.Args.Contains("--pause"));
+    }
+
+    /// <summary>
+    /// Mica needs Windows 11 (build 22000+). On Windows 10 asking for it leaves the window on a slow
+    /// composition path that makes dragging stutter, so there we use a plain solid background.
+    /// </summary>
+    public static bool IsWindows11 { get; } = ReadBuild() >= 22000;
+    public static WindowBackdropType Backdrop => IsWindows11 ? WindowBackdropType.Mica : WindowBackdropType.None;
+
+    private static int ReadBuild()
+    {
+        try
+        {
+            using var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+            return int.TryParse(k?.GetValue("CurrentBuildNumber") as string, out var b) ? b : Environment.OSVersion.Version.Build;
+        }
+        catch (Exception) { return Environment.OSVersion.Version.Build; }
     }
 
     public static void ApplyTheme(string theme)
@@ -69,14 +86,14 @@ public partial class App : Application
         switch (theme)
         {
             case "Light":
-                ApplicationThemeManager.Apply(ApplicationTheme.Light, WindowBackdropType.Mica, true);
+                ApplicationThemeManager.Apply(ApplicationTheme.Light, Backdrop, true);
                 break;
             case "Dark":
-                ApplicationThemeManager.Apply(ApplicationTheme.Dark, WindowBackdropType.Mica, true);
+                ApplicationThemeManager.Apply(ApplicationTheme.Dark, Backdrop, true);
                 break;
             default:
                 ApplicationThemeManager.ApplySystemTheme(true);
-                SystemThemeWatcher.Watch(_window, WindowBackdropType.Mica, true);
+                SystemThemeWatcher.Watch(_window, Backdrop, true);
                 break;
         }
     }
@@ -100,7 +117,7 @@ public partial class App : Application
         e.Handled = true;
     }
 
-    private static async Task SnapAsync(MainViewModel vm, string file, string page, string? source, string? target, string? op, string? wait)
+    private static async Task SnapAsync(MainViewModel vm, string file, string page, string? source, string? target, string? op, string? wait, bool pause = false)
     {
         await Task.Delay(400);
         var operation = Enum.TryParse<Operation>(op ?? "Copy", true, out var o) ? o : Operation.Copy;
@@ -126,6 +143,7 @@ public partial class App : Application
                     var run = vm.StartRun(pv.Batch, pv.RunBenchmark, jobs);
                     if (wait == "done") while (run.IsRunning) await Task.Delay(200);
                     else await Task.Delay(int.TryParse(wait, out var ms) ? ms : 2500);
+                    if (pause && run.IsRunning) { run.PauseResumeCommand.Execute(null); await Task.Delay(500); }
                 }
                 else await Task.Delay(500);
                 break;

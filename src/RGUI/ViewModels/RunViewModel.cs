@@ -116,11 +116,16 @@ public partial class RunViewModel : ObservableObject
     public SymbolRegular TargetIcon { get; }
     public ObservableCollection<JobRow> Items { get; } = new();
     public ObservableCollection<RecentRow> RecentFiles { get; } = new();
+    /// <summary>The two newest files, shown while the list is folded.</summary>
+    public ObservableCollection<RecentRow> RecentTop { get; } = new();
+    [ObservableProperty] private bool isRecentOpen;
+    public bool HasMoreRecent => RecentFiles.Count > 2;
     [ObservableProperty] private bool isItemsOpen;
     [ObservableProperty] private string itemsSummary;
     [ObservableProperty] private bool showProblems;
     [ObservableProperty] private string peakText = "";
     private int _recentVersion = -1;
+    private DateTime _recentAt;
     private double _peak;
 
     [ObservableProperty] private string title;
@@ -158,6 +163,7 @@ public partial class RunViewModel : ObservableObject
     public bool IsCopying => Phase == RunPhase.Copying;
     public bool IsDone => Phase == RunPhase.Done;
     public string PauseLabel => IsPaused ? "Resume" : "Pause";
+    public string StateLabel => IsPaused && IsCopying ? "Paused" : Title;
 
     partial void OnPhaseChanged(RunPhase value)
     {
@@ -168,7 +174,13 @@ public partial class RunViewModel : ObservableObject
         _main.NotifyRunningChanged();
     }
 
-    partial void OnIsPausedChanged(bool value) => OnPropertyChanged(nameof(PauseLabel));
+    partial void OnIsPausedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(PauseLabel));
+        OnPropertyChanged(nameof(StateLabel));
+    }
+
+    partial void OnTitleChanged(string value) => OnPropertyChanged(nameof(StateLabel));
 
     public async Task StartAsync()
     {
@@ -209,12 +221,14 @@ public partial class RunViewModel : ObservableObject
         finally
         {
             _timer.Stop();
-            Tick();
+            Tick(true);
             Finish();
         }
     }
 
-    private void Tick()
+    private void Tick() => Tick(false);
+
+    private void Tick(bool final)
     {
         if (_run is null) return;
         var s = _run.Snapshot();
@@ -238,12 +252,20 @@ public partial class RunViewModel : ObservableObject
             SpeedHistory = _speeds.ToArray();
         }
         UpdateItems(s);
-        if (_run.RecentVersion != _recentVersion)
+        // The file list is rebuilt at most ~2x per second: rebuilding it on every 150 ms tick costs UI time.
+        if (_run.RecentVersion != _recentVersion && (final || (DateTime.UtcNow - _recentAt).TotalMilliseconds >= 500))
         {
+            _recentAt = DateTime.UtcNow;
             _recentVersion = _run.RecentVersion;
             RecentFiles.Clear();
+            RecentTop.Clear();
             foreach (var f in _run.RecentFiles().Take(20))
-                RecentFiles.Add(new RecentRow { Name = ShortName(f.Path), SizeText = f.Size > 0 ? Format.Bytes(f.Size) : "" });
+            {
+                var row = new RecentRow { Name = ShortName(f.Path), SizeText = f.Size > 0 ? Format.Bytes(f.Size) : "" };
+                RecentFiles.Add(row);
+                if (RecentTop.Count < 2) RecentTop.Add(row);
+            }
+            OnPropertyChanged(nameof(HasMoreRecent));
         }
         if (s.Current.BytesPerSecond > _peak)
         {
@@ -300,6 +322,9 @@ public partial class RunViewModel : ObservableObject
 
     [RelayCommand]
     private void ToggleItems() => IsItemsOpen = !IsItemsOpen;
+
+    [RelayCommand]
+    private void ToggleRecent() => IsRecentOpen = !IsRecentOpen;
 
     private void Finish()
     {

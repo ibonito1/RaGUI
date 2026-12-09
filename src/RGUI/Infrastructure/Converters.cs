@@ -56,7 +56,7 @@ public sealed class DeviceClassToSymbolConverter : IValueConverter
         DeviceClass.UsbFlash or DeviceClass.UsbSsd or DeviceClass.UsbHdd => SymbolRegular.UsbStick24,
         DeviceClass.SdCard => SymbolRegular.UsbStick24,
         DeviceClass.NetworkWifi => SymbolRegular.Wifi124,
-        DeviceClass.NetworkFast or DeviceClass.NetworkGigabit or DeviceClass.NetworkSlow or DeviceClass.NetworkUnknown => SymbolRegular.Server24,
+        DeviceClass.NetworkFast or DeviceClass.NetworkGigabit or DeviceClass.NetworkSlow or DeviceClass.NetworkUnknown => SymbolRegular.ServerMultiple20,
         DeviceClass.Virtual => SymbolRegular.Cloud24,
         _ => SymbolRegular.HardDrive20,
     };

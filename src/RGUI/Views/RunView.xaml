@@ -10,7 +10,7 @@
         <RowDefinition Height="Auto" />
         <RowDefinition Height="Auto" />
         <RowDefinition Height="Auto" />
-        <RowDefinition Height="*" MinHeight="150" />
+        <RowDefinition Height="Auto" />
         <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
 
@@ -135,7 +135,7 @@
           </StackPanel>
         </UniformGrid>
         <StackPanel VerticalAlignment="Bottom">
-          <TextBlock Style="{StaticResource RowSub}" Text="{Binding Title}" />
+          <TextBlock Style="{StaticResource RowSub}" Text="{Binding StateLabel}" />
           <TextBlock Text="{Binding PercentText}" FontSize="56" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                      Visibility="{Binding PercentText, Converter={StaticResource Vis}}" />
           <TextBlock Style="{StaticResource Body}" Text="{Binding PhaseText}" Margin="0,4,0,0"
@@ -197,23 +197,78 @@
       <!-- Activity -->
       <Border Grid.Row="4" Style="{StaticResource Card}" Margin="0,16,0,0">
         <DockPanel>
-          <Border DockPanel.Dock="Top" Height="44" Padding="12,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-              <RadioButton Style="{StaticResource TabPill}" GroupName="Act" Content="Recent files"
-                           IsChecked="{Binding ShowProblems, Converter={StaticResource Not}}" />
-              <RadioButton Style="{StaticResource TabPill}" GroupName="Act" IsChecked="{Binding ShowProblems}">
-                <TextBlock><Run Text="Problems " /><Run Text="{Binding ErrorCount, Mode=OneWay}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" /></TextBlock>
-              </RadioButton>
-            </StackPanel>
+          <Border DockPanel.Dock="Top" Height="44" Padding="12,0,8,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+            <DockPanel VerticalAlignment="Center">
+              <!-- Fold toggle for the recent files -->
+              <ToggleButton DockPanel.Dock="Right" IsChecked="{Binding IsRecentOpen}" Cursor="Hand"
+                            AutomationProperties.Name="Show all recent files">
+                <ToggleButton.Style>
+                  <Style TargetType="ToggleButton">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                      <MultiDataTrigger>
+                        <MultiDataTrigger.Conditions>
+                          <Condition Binding="{Binding ShowProblems}" Value="False" />
+                          <Condition Binding="{Binding HasMoreRecent}" Value="True" />
+                        </MultiDataTrigger.Conditions>
+                        <Setter Property="Visibility" Value="Visible" />
+                      </MultiDataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </ToggleButton.Style>
+                <ToggleButton.Template>
+                  <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="Bd" CornerRadius="4" Padding="10,5" Background="Transparent">
+                      <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="Txt" Style="{StaticResource RowSub}" Text="Show all" VerticalAlignment="Center" />
+                        <ui:SymbolIcon x:Name="Chev" Symbol="ChevronRight24" FontSize="11" Margin="6,0,0,0" RenderTransformOrigin="0.5,0.5"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                          <ui:SymbolIcon.RenderTransform><RotateTransform Angle="90" /></ui:SymbolIcon.RenderTransform>
+                        </ui:SymbolIcon>
+                      </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsChecked" Value="True">
+                        <Setter TargetName="Txt" Property="Text" Value="Show less" />
+                        <Setter TargetName="Chev" Property="RenderTransform"><Setter.Value><RotateTransform Angle="-90" /></Setter.Value></Setter>
+                      </Trigger>
+                      <Trigger Property="IsMouseOver" Value="True">
+                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                      </Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </ToggleButton.Template>
+              </ToggleButton>
+              <StackPanel Orientation="Horizontal">
+                <RadioButton Style="{StaticResource TabPill}" GroupName="Act" Content="Recent files"
+                             IsChecked="{Binding ShowProblems, Converter={StaticResource Not}}" />
+                <RadioButton Style="{StaticResource TabPill}" GroupName="Act" IsChecked="{Binding ShowProblems}">
+                  <TextBlock><Run Text="Problems " /><Run Text="{Binding ErrorCount, Mode=OneWay}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" /></TextBlock>
+                </RadioButton>
+              </StackPanel>
+            </DockPanel>
           </Border>
 
           <Grid>
-            <!-- Recent files -->
-            <Grid Visibility="{Binding ShowProblems, Converter={StaticResource NotVis}}">
-              <TextBlock Style="{StaticResource RowSub}" Margin="20,12" Text="Files show up here as robocopy finishes them."
+            <Grid.Resources>
+              <DataTemplate x:Key="RecentRowTemplate">
+                <DockPanel Height="36" Margin="20,0">
+                  <ui:SymbolIcon Symbol="Checkmark24" FontSize="14" Margin="0,0,12,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                  <TextBlock DockPanel.Dock="Right" Style="{StaticResource RowSub}" Text="{Binding SizeText}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                  <TextBlock Style="{StaticResource RowTitle}" FontSize="13" Text="{Binding Name}" VerticalAlignment="Center" />
+                </DockPanel>
+              </DataTemplate>
+            </Grid.Resources>
+
+            <!-- Recent files: the newest two, or all of them when unfolded -->
+            <StackPanel Visibility="{Binding ShowProblems, Converter={StaticResource NotVis}}" Margin="0,4">
+              <TextBlock Style="{StaticResource RowSub}" Margin="20,8" Text="Files show up here as robocopy finishes them."
                          Visibility="{Binding RecentFiles.Count, Converter={StaticResource NotVis}}" />
-              <ListBox ItemsSource="{Binding RecentFiles}" Background="Transparent" BorderThickness="0" Focusable="False"
-                       ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <ItemsControl ItemsSource="{Binding RecentTop}" ItemTemplate="{StaticResource RecentRowTemplate}"
+                            Visibility="{Binding IsRecentOpen, Converter={StaticResource NotVis}}" />
+              <ListBox ItemsSource="{Binding RecentFiles}" ItemTemplate="{StaticResource RecentRowTemplate}" MaxHeight="300"
+                       Background="Transparent" BorderThickness="0" Focusable="False" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                       Visibility="{Binding IsRecentOpen, Converter={StaticResource Vis}}">
                 <ListBox.ItemContainerStyle>
                   <Style TargetType="ListBoxItem">
                     <Setter Property="Focusable" Value="False" />
@@ -224,23 +279,14 @@
                     </Setter>
                   </Style>
                 </ListBox.ItemContainerStyle>
-                <ListBox.ItemTemplate>
-                  <DataTemplate>
-                    <DockPanel Height="36" Margin="20,0">
-                      <ui:SymbolIcon Symbol="Checkmark24" FontSize="14" Margin="0,0,12,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                      <TextBlock DockPanel.Dock="Right" Style="{StaticResource RowSub}" Text="{Binding SizeText}" VerticalAlignment="Center" Margin="12,0,0,0" />
-                      <TextBlock Style="{StaticResource RowTitle}" FontSize="13" Text="{Binding Name}" VerticalAlignment="Center" />
-                    </DockPanel>
-                  </DataTemplate>
-                </ListBox.ItemTemplate>
               </ListBox>
-            </Grid>
+            </StackPanel>
 
             <!-- Problems -->
             <Grid Visibility="{Binding ShowProblems, Converter={StaticResource Vis}}">
               <TextBlock Style="{StaticResource RowSub}" Margin="20,12" Text="No problems so far."
                          Visibility="{Binding ErrorCount, Converter={StaticResource NotVis}}" />
-              <ListBox ItemsSource="{Binding Errors}" Background="Transparent" BorderThickness="0" Focusable="False"
+              <ListBox ItemsSource="{Binding Errors}" Background="Transparent" BorderThickness="0" Focusable="False" MaxHeight="300"
                        ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                 <ListBox.ItemContainerStyle>
                   <Style TargetType="ListBoxItem">
@@ -274,8 +320,21 @@
       <!-- Footer -->
       <DockPanel Grid.Row="5" Margin="0,16,0,0">
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding IsRunning, Converter={StaticResource Vis}}">
-          <ui:Button Content="{Binding PauseLabel}" Icon="{ui:SymbolIcon Pause24}" Command="{Binding PauseResumeCommand}" Margin="0,0,8,0"
-                     Visibility="{Binding IsCopying, Converter={StaticResource Vis}}" />
+          <!-- Paused: the button turns into an accent "Resume" with a play icon. -->
+          <ui:Button Content="{Binding PauseLabel}" Command="{Binding PauseResumeCommand}" Margin="0,0,8,0"
+                     Visibility="{Binding IsCopying, Converter={StaticResource Vis}}">
+            <ui:Button.Style>
+              <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+                <Setter Property="Icon" Value="{ui:SymbolIcon Pause24}" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding IsPaused}" Value="True">
+                    <Setter Property="Icon" Value="{ui:SymbolIcon Play24}" />
+                    <Setter Property="Appearance" Value="Primary" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </ui:Button.Style>
+          </ui:Button>
           <ui:Button Content="Cancel" Icon="{ui:SymbolIcon Dismiss24}" Command="{Binding CancelCommand}" />
         </StackPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding IsDone, Converter={StaticResource Vis}}">

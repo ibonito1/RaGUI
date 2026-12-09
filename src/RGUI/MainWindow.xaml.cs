@@ -10,6 +10,11 @@ public partial class MainWindow : FluentWindow
     public MainWindow()
     {
         InitializeComponent();
+        if (!App.IsWindows11)
+        {
+            WindowBackdropType = WindowBackdropType.None;
+            SetResourceReference(BackgroundProperty, "ApplicationBackgroundBrush");
+        }
     }
 
     protected override void OnClosing(CancelEventArgs e)
