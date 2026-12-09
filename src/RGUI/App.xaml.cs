@@ -20,6 +20,9 @@ public partial class App : Application
     private static MainWindow? _window;
     private static bool _silent;
 
+    /// <summary>True in snapshot mode: never show dialogs.</summary>
+    public static bool IsSilent => _silent;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -116,7 +119,7 @@ public partial class App : Application
             case "run":
             {
                 var jobs = JobPlanner.Plan(vm.Simple.Sources.Select(s => s.Path), vm.Simple.Target, operation, AppServices.Config.Settings.DefaultOptions);
-                var pv = vm.ShowPreview(jobs, operation, true);
+                var pv = vm.ShowPreview(jobs, operation, AppServices.Config.Settings.AutoTune);
                 while (pv.IsLoading) await Task.Delay(100);
                 if (page == "run" && pv.Batch is not null)
                 {

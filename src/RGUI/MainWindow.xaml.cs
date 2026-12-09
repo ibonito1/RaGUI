@@ -14,7 +14,7 @@ public partial class MainWindow : FluentWindow
 
     protected override void OnClosing(CancelEventArgs e)
     {
-        if (DataContext is MainViewModel { IsRunning: true })
+        if (!App.IsSilent && DataContext is MainViewModel { IsRunning: true })
         {
             var r = System.Windows.MessageBox.Show(this,
                 "A copy is still running. Closing RGUI stops it.\n\nStop the copy and close?",
