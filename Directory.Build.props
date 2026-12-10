@@ -8,7 +8,7 @@
     <Company>RaGUI</Company>
     <Product>RaGUI</Product>
     <Description>RaGUI: Robocopy auto GUI</Description>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Copyright>Copyright (c) 2026 Benedikt Geiben</Copyright>
     <NeutralLanguage>en</NeutralLanguage>
   </PropertyGroup>
