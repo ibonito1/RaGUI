@@ -1,0 +1,14 @@
+# Text files are stored with LF in the repository; Git picks the line ending for the working copy.
+* text=auto
+
+*.cs    text diff=csharp
+*.sln   text eol=crlf
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+
+# Binary: never convert line endings or try to diff.
+*.ico   binary
+*.png   binary
+
+# Recorded robocopy logs are UTF-16 and must stay byte-for-byte as robocopy wrote them.
+tests/**/Fixtures/** binary

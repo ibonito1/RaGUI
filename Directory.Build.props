@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <LangVersion>latest</LangVersion>
+    <LangVersion>11.0</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
@@ -8,7 +8,7 @@
     <Company>RGUI</Company>
     <Product>RGUI</Product>
     <Version>0.1.0</Version>
-    <Copyright>Copyright (c) 2026</Copyright>
+    <Copyright>Copyright (c) 2026 Benedikt Geiben</Copyright>
     <NeutralLanguage>en</NeutralLanguage>
   </PropertyGroup>
   <ItemGroup>

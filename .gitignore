@@ -9,3 +9,6 @@ RGUI-logs/
 
 # Release exe mirrored to the repo root by the build
 /RGUI.exe
+
+# Crash report written next to the exe
+RGUI-crash.txt
