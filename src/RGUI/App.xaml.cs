@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
@@ -8,6 +9,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using RGUI.Core.Config;
 using RGUI.Core.Jobs;
+using RGUI.Core.Native;
 using RGUI.Services;
 using RGUI.ViewModels;
 using Wpf.Ui.Appearance;
@@ -26,7 +28,8 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        DispatcherUnhandledException += OnUnhandled;
+        DispatcherUnhandledException += (_, ev) => { ev.Handled = true; Crash(ev.Exception); };
+        AppDomain.CurrentDomain.UnhandledException += (_, ev) => Crash(ev.ExceptionObject as Exception);
 
         var args = e.Args;
         string? Arg(string name)
@@ -98,23 +101,40 @@ public partial class App : Application
         }
     }
 
-    private static void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
+    private static int _crashed;
+
+    /// <summary>
+    /// After an unexpected error the app's state can't be trusted, and RGUI starts commands that can delete files.
+    /// So it doesn't carry on: it stops robocopy, writes the details to RGUI-crash.txt, says so and exits.
+    /// The run stays marked as interrupted in RGUI.json, so the next preview flags half-written files.
+    /// </summary>
+    private static void Crash(Exception? ex)
     {
+        if (Interlocked.Exchange(ref _crashed, 1) != 0) return;
+
+        // Closing the job ends every robocopy RGUI started, before the message is shown.
+        try { JobObject.Shared.Dispose(); } catch (Exception) { }
+
+        string? log = null;
         try
         {
-            var log = Path.Combine(Path.GetDirectoryName(AppServices.Config.Path) ?? Path.GetTempPath(), "RGUI-crash.txt");
-            File.AppendAllText(log, $"{DateTime.Now:u}\r\n{e.Exception}\r\n\r\n");
+            log = Path.Combine(Path.GetDirectoryName(AppServices.Config.Path) ?? Path.GetTempPath(), "RGUI-crash.txt");
+            File.AppendAllText(log, $"{DateTime.Now:u}  RGUI {typeof(App).Assembly.GetName().Version}\r\n{ex}\r\n\r\n");
         }
-        catch (Exception) { }
-        e.Handled = true;
-        if (_silent)
+        catch (Exception) { log = null; }
+
+        // Snapshot/dev mode: never pop up dialogs, just log and quit.
+        if (!_silent)
         {
-            // Snapshot/dev mode: never pop up dialogs, just log and quit.
-            Current.Shutdown(1);
-            return;
+            var text = "RGUI hit an unexpected error and has to close.\n\n" +
+                       (ex?.Message ?? "Unknown error.") +
+                       "\n\nIf a copy was running, it has been stopped. Files that were already copied are complete; " +
+                       "start the same copy again to finish the rest." +
+                       (log is null ? "" : "\n\nDetails were saved to:\n" + log);
+            try { System.Windows.MessageBox.Show(text, "RGUI", System.Windows.MessageBoxButton.OK, MessageBoxImage.Error); }
+            catch (Exception) { }
         }
-        System.Windows.MessageBox.Show(e.Exception.Message, "RGUI ran into a problem", System.Windows.MessageBoxButton.OK, MessageBoxImage.Error);
-        e.Handled = true;
+        Environment.Exit(1);
     }
 
     private static async Task SnapAsync(MainViewModel vm, string file, string page, string? source, string? target, string? op, string? wait, bool pause = false, bool e_arm = false)
