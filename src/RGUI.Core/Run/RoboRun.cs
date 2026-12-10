@@ -44,8 +44,10 @@ public sealed class RunSnapshot
     public long FilesDone { get; init; }
     public long FilesExpected { get; init; }
     public int ErrorCount { get; init; }
-    /// <summary>Bytes per second over the last few seconds.</summary>
+    /// <summary>Bytes per second over roughly the last second and a half: what the speed readout and graph show.</summary>
     public double BytesPerSecond { get; init; }
+    /// <summary>Bytes per second over the last ~15 s: steadier, used for the time estimate.</summary>
+    public double AverageBytesPerSecond { get; init; }
     public TimeSpan? Eta { get; init; }
     public string CurrentFile { get; init; } = "";
     public double Fraction => BytesExpected > 0 ? Math.Min(1.0, (double)BytesDone / BytesExpected)
@@ -65,6 +67,7 @@ public sealed class RoboRun : IDisposable
     private readonly object _lock = new();
     private readonly List<ErrorInfo> _errors = new();
     private readonly Queue<(double t, long bytes)> _samples = new();
+    private double _avgSpeed;
     private readonly TaskCompletionSource<ExitCode> _done = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Thread _monitor;
     private RunState _state = RunState.Starting;
@@ -137,8 +140,9 @@ public sealed class RoboRun : IDisposable
         lock (_lock)
         {
             var remaining = _req.ExpectedBytes - _bytes;
-            TimeSpan? eta = _speed > 1 && _req.ExpectedBytes > 0 && remaining > 0 && _state == RunState.Running
-                ? TimeSpan.FromSeconds(remaining / _speed)
+            double etaSpeed = _avgSpeed > 1 ? _avgSpeed : _speed;
+            TimeSpan? eta = etaSpeed > 1 && _req.ExpectedBytes > 0 && remaining > 0 && _state == RunState.Running
+                ? TimeSpan.FromSeconds(remaining / etaSpeed)
                 : null;
             return new RunSnapshot
             {
@@ -150,6 +154,7 @@ public sealed class RoboRun : IDisposable
                 FilesExpected = _req.ExpectedFiles,
                 ErrorCount = _errors.Count,
                 BytesPerSecond = _speed,
+                AverageBytesPerSecond = _avgSpeed,
                 Eta = eta,
                 CurrentFile = _current,
             };
@@ -172,6 +177,7 @@ public sealed class RoboRun : IDisposable
                 _clock.Stop();
                 _samples.Clear();
                 _speed = 0;
+                _avgSpeed = 0;
             }
         }
     }
@@ -251,13 +257,18 @@ public sealed class RoboRun : IDisposable
 
             double t = _clock.Elapsed.TotalSeconds;
             _samples.Enqueue((t, bytes));
-            while (_samples.Count > 2 && t - _samples.Peek().t > 3.0) _samples.Dequeue();
-            var first = _samples.Peek();
-            if (t - first.t > 0.3)
+            while (_samples.Count > 2 && t - _samples.Peek().t > 15.0) _samples.Dequeue();
+            // Readout: the last ~1.5 s, lightly smoothed, so it follows the copy closely.
+            (double t, long bytes) recent = _samples.Peek();
+            foreach (var smp in _samples) { if (t - smp.t <= 1.5) { recent = smp; break; } }
+            if (t - recent.t > 0.3)
             {
-                var inst = (bytes - first.bytes) / (t - first.t);
-                _speed = _speed <= 0 ? inst : _speed * 0.7 + inst * 0.3;
+                var inst = (bytes - recent.bytes) / (t - recent.t);
+                _speed = _speed <= 0 ? inst : _speed * 0.4 + inst * 0.6;
             }
+            // Estimate: the whole ~15 s window, so the remaining time doesn't jump around.
+            var first = _samples.Peek();
+            if (t - first.t > 1.0) _avgSpeed = (bytes - first.bytes) / (t - first.t);
         }
     }
 

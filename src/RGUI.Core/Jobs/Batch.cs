@@ -306,7 +306,8 @@ public sealed class BatchRun
             long bytes = _bytesBefore + cur.BytesDone;
             long expected = _batch.BytesToCopy;
             var label = _index < _batch.Items.Count ? _batch.Items[_index].Job.Label : "";
-            TimeSpan? eta = cur.BytesPerSecond > 1 && expected > bytes && !_paused ? TimeSpan.FromSeconds((expected - bytes) / cur.BytesPerSecond) : null;
+            double etaSpeed = cur.AverageBytesPerSecond > 1 ? cur.AverageBytesPerSecond : cur.BytesPerSecond;
+            TimeSpan? eta = etaSpeed > 1 && expected > bytes && !_paused ? TimeSpan.FromSeconds((expected - bytes) / etaSpeed) : null;
             return new BatchSnapshot
             {
                 JobIndex = _index,

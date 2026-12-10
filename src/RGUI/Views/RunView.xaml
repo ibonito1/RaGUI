@@ -38,7 +38,12 @@
                 <TextBlock DockPanel.Dock="Right" Style="{StaticResource RowSub}" Text="{Binding EtaText}" />
                 <TextBlock Style="{StaticResource RowSub}" Text="{Binding SpeedText}" />
               </DockPanel>
-              <ProgressBar Height="6" Margin="0,8" Maximum="100" Value="{Binding Progress, Mode=OneWay}" IsIndeterminate="{Binding IsIndeterminate}" />
+              <Grid Margin="0,8">
+                <c:LiveBar Height="6" Value="{Binding Progress, Mode=OneWay}" IsActive="{Binding IsMoving}"
+                           Fill="{DynamicResource AccentFillColorDefaultBrush}" Track="{DynamicResource ProgressBarBackground}"
+                           Visibility="{Binding IsIndeterminate, Converter={StaticResource NotVis}}" />
+                <ProgressBar Height="6" IsIndeterminate="True" Visibility="{Binding IsIndeterminate, Converter={StaticResource Vis}}" />
+              </Grid>
               <TextBlock Style="{StaticResource RowSub}" Text="{Binding SettingText}" />
             </StackPanel>
 

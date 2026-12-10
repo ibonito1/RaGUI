@@ -49,10 +49,9 @@ public partial class RunViewModel : ObservableObject
     private readonly bool _benchmark;
     private readonly IReadOnlyList<Job> _jobs;
     private readonly DispatcherTimer _timer;
-    private readonly List<double> _speeds = new();
+    private readonly List<System.Windows.Point> _speeds = new();
     private readonly CancellationTokenSource _benchCts = new();
     private BatchRun? _run;
-    private int _ticks;
 
     public RunViewModel(MainViewModel main, BatchPreview batch, bool benchmark, IReadOnlyList<Job> jobs)
     {
@@ -144,7 +143,8 @@ public partial class RunViewModel : ObservableObject
     [ObservableProperty] private string elapsedText = "";
     [ObservableProperty] private string currentFile = "";
     [ObservableProperty] private string jobText = "";
-    [ObservableProperty] private double[] speedHistory = Array.Empty<double>();
+    /// <summary>(seconds of copying, MB/s) on every refresh; the graph shows the last 90 s.</summary>
+    [ObservableProperty] private System.Windows.Point[] speedHistory = Array.Empty<System.Windows.Point>();
     [ObservableProperty] private bool isPaused;
     [ObservableProperty] private int errorCount;
 
@@ -161,6 +161,8 @@ public partial class RunViewModel : ObservableObject
     public bool IsRunning => Phase != RunPhase.Done;
     public bool IsTuning => Phase == RunPhase.Tuning;
     public bool IsCopying => Phase == RunPhase.Copying;
+    /// <summary>Copying and not paused: the progress bar shows its moving highlight.</summary>
+    public bool IsMoving => IsCopying && !IsPaused;
     public bool IsDone => Phase == RunPhase.Done;
     public string PauseLabel => IsPaused ? "Resume" : "Pause";
     public string StateLabel => IsPaused && IsCopying ? "Paused" : Title;
@@ -170,12 +172,14 @@ public partial class RunViewModel : ObservableObject
         OnPropertyChanged(nameof(IsRunning));
         OnPropertyChanged(nameof(IsTuning));
         OnPropertyChanged(nameof(IsCopying));
+        OnPropertyChanged(nameof(IsMoving));
         OnPropertyChanged(nameof(IsDone));
         _main.NotifyRunningChanged();
     }
 
     partial void OnIsPausedChanged(bool value)
     {
+        OnPropertyChanged(nameof(IsMoving));
         OnPropertyChanged(nameof(PauseLabel));
         OnPropertyChanged(nameof(StateLabel));
     }
@@ -245,11 +249,16 @@ public partial class RunViewModel : ObservableObject
         ErrorCount = s.Errors;
 
         // Sample the speed for the sparkline every ~0.6 s.
-        if (++_ticks % 4 == 0 && s.Current.State == RunState.Running)
+        if (s.Current.State == RunState.Running)
         {
-            _speeds.Add(s.Current.BytesPerSecond / 1048576.0);
-            if (_speeds.Count > 240) _speeds.RemoveAt(0);
-            SpeedHistory = _speeds.ToArray();
+            double t = s.Elapsed.TotalSeconds;
+            // Skip the zeros before the first measurement; afterwards every refresh adds a point.
+            if (_speeds.Count == 0 ? s.Current.BytesPerSecond > 0 : t > _speeds[_speeds.Count - 1].X)
+            {
+                _speeds.Add(new System.Windows.Point(t, s.Current.BytesPerSecond / 1048576.0));
+                while (_speeds.Count > 2 && t - _speeds[0].X > Controls.Sparkline.MaxSpanSeconds + 2) _speeds.RemoveAt(0);
+                SpeedHistory = _speeds.ToArray();
+            }
         }
         UpdateItems(s);
         // The file list is rebuilt at most ~2x per second: rebuilding it on every 150 ms tick costs UI time.
