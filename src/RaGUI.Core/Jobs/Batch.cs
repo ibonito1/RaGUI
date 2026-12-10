@@ -123,7 +123,25 @@ public sealed class JobOutcome
     public bool Renamed { get; init; }
     public string? RenameError { get; init; }
     public IReadOnlyList<ErrorInfo> Errors { get; init; } = Array.Empty<ErrorInfo>();
+    /// <summary>What robocopy printed to its console; only errors before the log opened end up here.</summary>
+    public IReadOnlyList<string> ConsoleLines { get; init; } = Array.Empty<string>();
     public string LogPath { get; init; } = "";
+
+    private static readonly System.Text.RegularExpressions.Regex ConsoleError = new(
+        @"\b(ERROR|FEHLER|ERREUR|ERRORE|ERRO)\b|\(0x[0-9A-Fa-f]{8}\)",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>Robocopy's own description of what failed: logged errors first, else error lines from its console.</summary>
+    public IEnumerable<string> RobocopyErrorLines()
+    {
+        if (Errors.Count > 0)
+        {
+            foreach (var e in Errors)
+                yield return e.Message.Length > 0 ? $"{e.RobocopyText} ({e.Message})" : e.RobocopyText;
+            yield break;
+        }
+        foreach (var l in ConsoleLines.Where(l => ConsoleError.IsMatch(l))) yield return l.Trim();
+    }
     public long Bytes { get; init; }
     public TimeSpan Elapsed { get; init; }
 }
@@ -243,7 +261,7 @@ public sealed class BatchRun
                 _current = null;
                 Outcomes.Add(new JobOutcome
                 {
-                    Job = item.Job, Exit = exit, Errors = run.Errors, LogPath = req.LogPath, Bytes = snap.BytesDone, Elapsed = snap.Elapsed,
+                    Job = item.Job, Exit = exit, Errors = run.Errors, ConsoleLines = run.ConsoleLines, LogPath = req.LogPath, Bytes = snap.BytesDone, Elapsed = snap.Elapsed,
                 });
             }
             run.Dispose();

@@ -210,9 +210,28 @@ public partial class RunViewModel : ObservableObject
                     BenchmarkLines.Add($"{t.Setting.Describe()}: {t.MBps:0} MB/s");
                 if (result.Winner is not null) _batch.Plan = plan;
                 else if (result.SkipReason is not null) BenchmarkLines.Add(result.SkipReason);
+                if (result.LeftoverFolder is not null) BenchmarkLines.Add(LeftoverNote(result.LeftoverFolder));
             }
             catch (OperationCanceledException) { BenchmarkLines.Add("Benchmark skipped."); }
-            catch (Exception e) { BenchmarkLines.Add("Benchmark failed: " + e.Message); }
+            catch (Core.Tuning.BenchmarkException e) when (e.IsAccessProblem)
+            {
+                // The target refused a write. Robocopy would run into the same wall (and repeat it file by file),
+                // so stop here and say what happened.
+                var stopLines = new List<string>
+                {
+                    e.Message,
+                    "Nothing was copied. RaGUI stopped before starting robocopy, which would have hit the same problem.",
+                    "Check that you can still create files in the target folder (for example in Explorer), then try again.",
+                };
+                if (e.LeftoverFolder is not null) stopLines.Add(LeftoverNote(e.LeftoverFolder));
+                FinishWithoutCopy("Stopped: the target refused to write", stopLines);
+                return;
+            }
+            catch (Exception e)
+            {
+                BenchmarkLines.Add("Benchmark failed: " + e.Message);
+                if (e is Core.Tuning.BenchmarkException { LeftoverFolder: { } left }) BenchmarkLines.Add(LeftoverNote(left));
+            }
             SettingText = _batch.ApplyTuning ? _batch.Plan.Setting.Describe() : "your own settings";
         }
 
@@ -344,6 +363,26 @@ public partial class RunViewModel : ObservableObject
     [RelayCommand]
     private void ToggleRecent() => IsRecentOpen = !IsRecentOpen;
 
+    private static string LeftoverNote(string folder) =>
+        $"Couldn't remove the speed test folder {folder}. It holds copies of some of your files: please delete it.";
+
+    /// <summary>Ends the screen before robocopy ever started (e.g. the benchmark found the target read-only).</summary>
+    private void FinishWithoutCopy(string headline, IEnumerable<string> lines)
+    {
+        Phase = RunPhase.Done;
+        IsIndeterminate = false;
+        PhaseText = "";
+        Title = "Stopped";
+        ResultOk = false;
+        ResultFailed = true;
+        ResultHeadline = headline;
+        ResultLines.Clear();
+        foreach (var l in lines) ResultLines.Add(l);
+        ResultStats = "";
+        _main.TaskbarState = TaskbarItemProgressState.Error;
+        System.Windows.Application.Current?.MainWindow?.Dispatcher.BeginInvoke(new Action(() => Infrastructure.WindowFlash.Flash()));
+    }
+
     private void Finish()
     {
         Phase = RunPhase.Done;
@@ -361,6 +400,10 @@ public partial class RunViewModel : ObservableObject
         ResultLines.Clear();
         foreach (var l in worst.Explain()) ResultLines.Add(l);
         foreach (var o in outcomes.Where(o => o.RenameError is not null)) ResultLines.Add($"Couldn't move {o.Job.Command.Source}: {o.RenameError}");
+        // Robocopy's own words for what went wrong: the generic explanation of the exit code isn't enough.
+        if (!worst.IsSuccess && !worst.Cancelled)
+            foreach (var line in outcomes.Where(o => !o.Exit.IsSuccess).SelectMany(o => o.RobocopyErrorLines()).Distinct().Take(4))
+                ResultLines.Add("Robocopy: " + line);
 
         var s = _run?.Snapshot();
         var bytes = outcomes.Sum(o => o.Bytes);

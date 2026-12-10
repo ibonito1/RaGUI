@@ -30,7 +30,10 @@ public sealed class AutoTuner
     {
         var rules = RuleMatrix.Recommend(src, dst, job, _caps.Supports("/COMPRESS"));
         string? skip = null;
-        if (!_config.Settings.Benchmark) skip = "Benchmarking is turned off in settings.";
+        if (dst.IsNetwork || dst.Class == DeviceClass.Unknown)
+            skip = "No benchmark on network targets: test writes there can look like an attack to the server's protection. "
+                 + "RaGUI uses the rules and learns from real copies instead.";
+        else if (!_config.Settings.Benchmark) skip = "Benchmarking is turned off in settings.";
         else if (job.TotalBytes < _config.Settings.BenchmarkMinBytes && job.FileCount < _config.Settings.BenchmarkMinFiles)
             skip = "Job is small: a benchmark would take longer than it saves.";
         else if (job.FileCount < 24) skip = "Few files: thread count makes no difference.";
@@ -63,6 +66,9 @@ public sealed class AutoTuner
         TunePlan plan, DriveProfile src, DriveProfile dst, SizeProfile job, PreviewResult preview,
         IProgress<string>? progress = null, CancellationToken ct = default)
     {
+        // Defence in depth: never write test files to a network share, whatever the plan says.
+        if (dst.IsNetwork || dst.Class == DeviceClass.Unknown)
+            return (plan, new BenchmarkResult { SkipReason = "No benchmark on network targets." });
         var files = preview.Copies.Select(c => (c.SourcePath, c.Size)).ToList();
         var result = await Benchmark.RunAsync(files, preview.Command.Target, plan.Candidates,
             new BenchmarkOptions { Budget = TimeSpan.FromSeconds(_config.Settings.BenchmarkSeconds) }, progress, ct).ConfigureAwait(false);

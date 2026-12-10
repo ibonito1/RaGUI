@@ -10,7 +10,7 @@
 ## What it does
 
 - **Preview first.** See every file that will be copied, updated or deleted before anything changes.
-- **Auto-tuned.** Detects NVMe, SSD, hard drive, USB or network on each side and picks threads and buffering to match.
+- **Auto-tuned.** Detects NVMe, SSD, hard drive, USB or network on each side and picks threads and buffering to match. Between local drives it can run a short speed test first; on network shares it never writes test files.
 - **Real progress.** Percentage, speed and time left, even for multi-threaded copies. Pause and resume.
 - **Safe defaults.** Two retries per locked file instead of robocopy's one million.
 - **Plain results.** Exit codes and errors explained, with a list of the files that had problems.
@@ -56,6 +56,7 @@ Everything stays on your computer. RaGUI sends nothing anywhere.
 | `RaGUI.json` | Next to `RaGUI.exe`, or in `%LOCALAPPDATA%\RaGUI` if that folder is read-only | Settings, recently used folders, benchmark results per pair of drives |
 | `RaGUI-logs\` | Same place | The robocopy logs of the last 50 runs. They list every file path that was copied |
 | `RaGUI-crash.txt` | Same place | Error details, written only if RaGUI crashes |
+| `RaGUI speed test … (safe to delete)` | Briefly, in the copy's target folder, only between local drives | Copies of a sample of your files while the optional speed test runs. Deleted right after; if that fails, RaGUI tells you where the folder is |
 
 To remove RaGUI, delete the exe and these files.
 

@@ -100,8 +100,16 @@ public sealed class RoboRun : IDisposable
             CreateNoWindow = true,
             WindowStyle = ProcessWindowStyle.Hidden,
             WorkingDirectory = Environment.SystemDirectory,
+            // Robocopy writes everything to the log, except errors it hits before the log is open (bad parameters,
+            // an unreachable log path): those only go to the console, so keep its last lines for the result card.
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = ConsoleEncoding,
+            StandardErrorEncoding = ConsoleEncoding,
         };
         _process = new Process { StartInfo = psi, EnableRaisingEvents = true };
+        _process.OutputDataReceived += (_, e) => KeepConsoleLine(e.Data);
+        _process.ErrorDataReceived += (_, e) => KeepConsoleLine(e.Data);
         _monitor = new Thread(MonitorLoop) { IsBackground = true, Name = "RaGUI run monitor" };
     }
 
@@ -130,6 +138,8 @@ public sealed class RoboRun : IDisposable
     private void StartInternal()
     {
         if (!_process.Start()) throw new InvalidOperationException("robocopy did not start.");
+        _process.BeginOutputReadLine();
+        _process.BeginErrorReadLine();
         try { JobObject.Shared.Assign(_process.Handle); } catch (Exception) { /* best effort */ }
         _clock.Start();
         lock (_lock) _state = RunState.Running;
@@ -160,6 +170,31 @@ public sealed class RoboRun : IDisposable
                 CurrentFile = _current,
             };
         }
+    }
+
+    private static readonly System.Text.Encoding ConsoleEncoding = GetConsoleEncoding();
+    private static System.Text.Encoding GetConsoleEncoding()
+    {
+        try { return System.Text.Encoding.GetEncoding(System.Globalization.CultureInfo.CurrentCulture.TextInfo.OEMCodePage); }
+        catch (Exception) { return System.Text.Encoding.Default; }
+    }
+
+    private readonly Queue<string> _console = new();
+
+    private void KeepConsoleLine(string? line)
+    {
+        if (string.IsNullOrWhiteSpace(line)) return;
+        lock (_console)
+        {
+            _console.Enqueue(line!.TrimEnd());
+            if (_console.Count > 40) _console.Dequeue();
+        }
+    }
+
+    /// <summary>The last lines robocopy wrote to its console (normally none: everything goes to the log).</summary>
+    public IReadOnlyList<string> ConsoleLines
+    {
+        get { lock (_console) return _console.ToList(); }
     }
 
     public IReadOnlyList<ErrorInfo> Errors
@@ -228,6 +263,7 @@ public sealed class RoboRun : IDisposable
             if (exited) break;
         }
 
+        _process.WaitForExit(); // lets the console readers drain
         var exitCode = _process.ExitCode;
         bool cancelled;
         lock (_lock)

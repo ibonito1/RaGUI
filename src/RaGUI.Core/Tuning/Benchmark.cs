@@ -29,6 +29,26 @@ public sealed class BenchmarkResult
     public List<BenchmarkTrial> Trials { get; } = new();
     public string? SkipReason { get; init; }
     public TimeSpan Duration { get; init; }
+    /// <summary>Set when the test folder could not be removed: it still holds copies of the user's files.</summary>
+    public string? LeftoverFolder { get; init; }
+}
+
+/// <summary>
+/// The benchmark had to stop. <see cref="IsAccessProblem"/> means the target refused a write (access denied,
+/// logon or network failure, disk full): the real copy would hit the same wall, so callers should not start it.
+/// </summary>
+public sealed class BenchmarkException : Exception
+{
+    public BenchmarkException(string message, bool isAccessProblem, string? leftoverFolder, Exception? inner = null)
+        : base(message, inner)
+    {
+        IsAccessProblem = isAccessProblem;
+        LeftoverFolder = leftoverFolder;
+    }
+
+    public bool IsAccessProblem { get; }
+    /// <summary>The test folder if it could not be removed (it holds copies of the user's files).</summary>
+    public string? LeftoverFolder { get; }
 }
 
 public sealed class BenchmarkOptions
@@ -39,11 +59,18 @@ public sealed class BenchmarkOptions
 }
 
 /// <summary>
-/// Short real-data benchmark. Each candidate copies a *different* slice of the actual source files into a hidden
-/// temp folder on the target (so cached reads don't flatter later trials), using the same Windows copy engine
-/// robocopy uses (CopyFileEx, with no-buffering for /J), with the candidate's thread count. Every file is flushed
-/// to disk so write caching can't flatter a trial either. Candidates are narrowed by successive halving.
-/// The temp folder is always deleted.
+/// Short real-data benchmark for LOCAL targets. Each candidate copies a *different* slice of the actual source files
+/// into a visible, plainly named test folder on the target (so cached reads don't flatter later trials), using the
+/// same Windows copy engine robocopy uses (CopyFileEx, with no-buffering for /J), with the candidate's thread count.
+/// Every file is flushed to disk so write caching can't flatter a trial either. Candidates are narrowed by
+/// successive halving.
+///
+/// It must never run against a network share: bursts of new files that are deleted again moments later are what
+/// file servers' and endpoint ransomware protection look for, and those can cut the user off the shares.
+/// <see cref="AutoTuner"/> refuses network targets, and so does this class as a last line of defence.
+///
+/// Copies keep their file names and extensions. The first write the target refuses stops the benchmark with a
+/// <see cref="BenchmarkException"/>. If the test folder cannot be removed, its path is reported, never swallowed.
 /// </summary>
 public static class Benchmark
 {
@@ -56,6 +83,8 @@ public static class Benchmark
         CancellationToken ct = default)
     {
         options ??= new BenchmarkOptions();
+        if (IsNetworkPath(targetDir))
+            return new BenchmarkResult { SkipReason = "The target is a network share: no test writes there." };
         var sw = Stopwatch.StartNew();
         var cands = candidates.Distinct().ToList();
         if (cands.Count <= 1)
@@ -67,9 +96,15 @@ public static class Benchmark
         var rnd = new Random(sourceFiles.Count * 7919 + (int)(sourceFiles.Sum(f => f.size) % 100003));
         var pool = new Queue<(string path, long size)>(sourceFiles.OrderBy(_ => rnd.Next()));
 
-        var benchRoot = CreateBenchFolder(targetDir);
-        var result = new BenchmarkResult();
+        string benchRoot;
+        try { benchRoot = CreateBenchFolder(targetDir); }
+        catch (Exception e) when (e is UnauthorizedAccessException or IOException)
+        {
+            throw new BenchmarkException($"Couldn't create a test folder next to {targetDir}: {e.Message}", IsAccessError(e), null, e);
+        }
         var trials = new List<BenchmarkTrial>();
+        BenchmarkResult? done = null;
+        Exception? failure = null;
         try
         {
             int rounds = (int)Math.Ceiling(Math.Log(cands.Count, 2));
@@ -98,21 +133,38 @@ public static class Benchmark
                 .Select(g => (setting: g.Key, round: g.Max(t => t.Round), mbps: g.Where(t => t.Round == g.Max(x => x.Round)).Average(t => t.MBps)))
                 .OrderByDescending(x => x.round).ThenByDescending(x => x.mbps)
                 .First();
-            var r = new BenchmarkResult { Winner = best.setting, WinnerMBps = best.mbps, Duration = sw.Elapsed };
-            r.Trials.AddRange(trials);
-            return r;
+            done = new BenchmarkResult { Winner = best.setting, WinnerMBps = best.mbps, Duration = sw.Elapsed, LeftoverFolder = Cleanup(benchRoot) };
+            done.Trials.AddRange(trials);
+            return done;
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            failure = e;
+            var leftover = Cleanup(benchRoot);
+            if (e is BenchmarkException be) throw new BenchmarkException(be.Message, be.IsAccessProblem, leftover, be.InnerException);
+            throw new BenchmarkException(e.Message, IsAccessError(e), leftover, e);
         }
         finally
         {
-            TryDelete(benchRoot);
+            // Cancelled: still clean up (the success and failure paths did already).
+            if (done is null && failure is null) Cleanup(benchRoot);
         }
     }
+
+    /// <summary>Deletes the test folder; returns its path if that failed, so the caller can tell the user.</summary>
+    private static string? Cleanup(string dir) => DeleteFolder(dir) ? null : dir;
 
     private static BenchmarkTrial RunTrial(TuneSetting s, int round, Queue<(string path, long size)> pool,
         IReadOnlyList<(string path, long size)> all, string dir, TimeSpan cap, CancellationToken ct)
     {
-        Directory.CreateDirectory(dir);
+        try { Directory.CreateDirectory(dir); }
+        catch (Exception e) when (e is UnauthorizedAccessException or IOException)
+        {
+            throw new BenchmarkException($"The target refused a new folder ({dir}): {e.Message}", IsAccessError(e), null, e);
+        }
         int threads = Math.Max(1, s.Threads);
+        int fatalCode = 0;
+        string fatalPath = "";
         long bytes = 0;
         int files = 0, seq = 0;
         var deadline = Stopwatch.StartNew();
@@ -135,7 +187,8 @@ public static class Benchmark
             {
                 var f = Next();
                 if (f is null) break;
-                var target = Path.Combine(dir, $"{Interlocked.Increment(ref seq)}.bin");
+                // Keep the real name and extension (a number in front keeps names unique when files repeat).
+                var target = Path.Combine(dir, $"{Interlocked.Increment(ref seq):D4} {Path.GetFileName(f.Value.path)}");
                 long copiedThisFile = 0;
                 bool ok = CopyOne(f.Value.path, target, s.Unbuffered, s.Compress, done =>
                 {
@@ -148,6 +201,15 @@ public static class Benchmark
                     Flush(target);
                     Interlocked.Increment(ref files);
                 }
+                else
+                {
+                    int err = Marshal.GetLastWin32Error();
+                    if (IsFatalTargetError(err) && Interlocked.CompareExchange(ref fatalCode, err, 0) == 0)
+                    {
+                        fatalPath = target;
+                        Interlocked.Exchange(ref stop, 1); // stop at the first refusal: no retry storm against the target
+                    }
+                }
                 if (deadline.Elapsed >= cap) Interlocked.Exchange(ref stop, 1);
             }
         }
@@ -156,7 +218,9 @@ public static class Benchmark
         workers.ForEach(w => w.Start());
         workers.ForEach(w => w.Join());
         var elapsed = deadline.Elapsed;
-        TryDelete(dir);
+        if (fatalCode != 0)
+            throw new BenchmarkException($"The target refused a write ({fatalPath}): {new Win32Exception(fatalCode).Message}", true, null);
+        DeleteFolder(dir);
         return new BenchmarkTrial { Setting = s, Round = round, Bytes = Interlocked.Read(ref bytes), Files = files, Elapsed = elapsed };
     }
 
@@ -205,22 +269,51 @@ public static class Benchmark
             if (string.IsNullOrEmpty(up) || up == parent) throw new DirectoryNotFoundException(targetDir);
             parent = up!;
         }
-        var dir = Path.Combine(parent, $".RaGUI-bench-{Guid.NewGuid():N}".Substring(0, 24));
-        var di = Directory.CreateDirectory(dir);
-        try { di.Attributes |= FileAttributes.Hidden; } catch (Exception) { }
+        // Visible and self-explanatory, so anyone who finds it knows what it is.
+        var dir = Path.Combine(parent, $"RaGUI speed test {Guid.NewGuid().ToString("N").Substring(0, 8)} (safe to delete)");
+        Directory.CreateDirectory(dir);
         return dir;
     }
 
-    private static void TryDelete(string dir)
+    /// <summary>Deletes a folder tree, retrying briefly. False if it (or part of it) is still there.</summary>
+    internal static bool DeleteFolder(string dir)
     {
         for (int i = 0; i < 3; i++)
         {
             try
             {
                 if (Directory.Exists(dir)) Directory.Delete(dir, true);
-                return;
+                return true;
             }
-            catch (Exception) { Thread.Sleep(200); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Thread.Sleep(200); }
         }
+        return !Directory.Exists(dir);
     }
+
+    internal static bool IsNetworkPath(string path)
+    {
+        if (path.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase)) return true;
+        if (path.StartsWith(@"\\?\", StringComparison.Ordinal)) path = path.Substring(4);
+        else if (path.StartsWith(@"\\", StringComparison.Ordinal)) return true;
+        try
+        {
+            var root = Path.GetPathRoot(Path.GetFullPath(path));
+            return !string.IsNullOrEmpty(root) && new DriveInfo(root!).DriveType == DriveType.Network;
+        }
+        catch (Exception e) when (e is ArgumentException or IOException or NotSupportedException or System.Security.SecurityException) { return false; }
+    }
+
+    // Errors that say "the target won't take this": access, logon, network, space. Not, e.g., a locked source file.
+    private static bool IsFatalTargetError(int code) => code is
+        5      // access denied
+        or 19  // write protected
+        or 53 or 59 or 64 or 67 // network path not found / unexpected network error / name deleted / name not found
+        or 65  // network access denied
+        or 86 or 1326 or 1244 or 1219 // bad password / logon failure / not authenticated / conflicting credentials
+        or 112 or 39; // disk full
+
+    private static bool IsAccessError(Exception e) =>
+        e is UnauthorizedAccessException
+        || (e is IOException && IsFatalTargetError(Marshal.GetHRForException(e) & 0xFFFF))
+        || e is BenchmarkException { IsAccessProblem: true };
 }
