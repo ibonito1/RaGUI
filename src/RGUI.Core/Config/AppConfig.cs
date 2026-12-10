@@ -45,6 +45,15 @@ public sealed class RecentPair
     [JsonProperty("used")] public DateTime Used { get; set; }
 }
 
+/// <summary>A copy that was cancelled or never finished: files it was writing may be incomplete.</summary>
+public sealed class InterruptedRun
+{
+    [JsonProperty("target")] public string Target { get; set; } = "";
+    [JsonProperty("started")] public DateTime StartedUtc { get; set; }
+    /// <summary>Null while running; stays null if RGUI was killed or crashed.</summary>
+    [JsonProperty("ended")] public DateTime? EndedUtc { get; set; }
+}
+
 public sealed class Preset
 {
     [JsonProperty("name")] public string Name { get; set; } = "";
@@ -65,6 +74,7 @@ public sealed class AppConfig
     [JsonProperty("tuneCache")] public List<TuneCacheEntry> TuneCache { get; set; } = new();
     [JsonProperty("recent")] public List<RecentPair> Recent { get; set; } = new();
     [JsonProperty("presets")] public List<Preset> Presets { get; set; } = new();
+    [JsonProperty("interrupted")] public List<InterruptedRun> Interrupted { get; set; } = new();
 
     [JsonIgnore] public string Path { get; private set; } = "";
     [JsonIgnore] public bool IsPortable { get; private set; }
@@ -123,6 +133,23 @@ public sealed class AppConfig
     public void TrySave()
     {
         try { Save(); } catch (Exception) { }
+    }
+
+    /// <summary>
+    /// True if the target file's time falls inside a copy to that folder that didn't finish, i.e. the file is
+    /// probably a half-written leftover (robocopy stamps the real time only when a file is complete).
+    /// </summary>
+    public bool WrittenByInterruptedRun(string targetFile, DateTime fileTimeUtc)
+    {
+        lock (Interrupted)
+            foreach (var r in Interrupted)
+            {
+                var root = r.Target.TrimEnd('\\') + "\\";
+                if (!targetFile.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue;
+                var end = (r.EndedUtc ?? r.StartedUtc.AddHours(12)).AddMinutes(5); // writes can trail the cancel
+                if (fileTimeUtc >= r.StartedUtc.AddSeconds(-5) && fileTimeUtc <= end) return true;
+            }
+        return false;
     }
 
     public void AddRecent(string source, string target)

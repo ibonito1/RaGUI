@@ -25,6 +25,9 @@ public class RunIntegrationTests
         TempTree.Write(t.Dst(@"sub\updated.txt"), "v1", now.AddDays(-3));
         TempTree.Write(t.Src(@"sub\older.txt"), "old content", now.AddDays(-10));
         TempTree.Write(t.Dst(@"sub\older.txt"), "newer in target", now);
+        // What a cancelled copy leaves: an empty target file stamped with the time of the cancel.
+        TempTree.Write(t.Src(@"sub\half.bin"), new string('h', 4000), now.AddDays(-10));
+        TempTree.Write(t.Dst(@"sub\half.bin"), "", now);
         TempTree.Write(t.Src("same.txt"), "same", now.AddDays(-1));
         TempTree.Write(t.Dst("same.txt"), "same", now.AddDays(-1));
         TempTree.Write(t.Src(@"sub\deep\Ümlaut ñ 日本.txt"), "unicode");
@@ -39,16 +42,28 @@ public class RunIntegrationTests
         Assert.True(p.ExitCode.IsSuccess, p.ExitCode.ToString());
         string Rel(ChangeKind k) => string.Join(",", p.Changes.Where(c => c.Kind == k).Select(c => c.RelativePath).OrderBy(s => s));
         Assert.Equal(@"new.txt,newdir\in-new-dir.bin,sub\deep\Ümlaut ñ 日本.txt", Rel(ChangeKind.New));
-        Assert.Equal(@"sub\updated.txt", Rel(ChangeKind.Update));
+        Assert.Equal(@"sub\half.bin,sub\updated.txt", Rel(ChangeKind.Update));
         Assert.Equal(@"sub\older.txt", Rel(ChangeKind.OverwriteNewer));
         Assert.Equal(@"extra.txt,extradir\inner\gone.txt", Rel(ChangeKind.Delete));
         Assert.Equal(@"extradir,extradir\inner", Rel(ChangeKind.DeleteFolder));
         Assert.Equal(@"newdir,sub\deep", Rel(ChangeKind.NewFolder));
-        long expectedBytes = new[] { "new.txt", @"sub\updated.txt", @"sub\older.txt", @"sub\deep\Ümlaut ñ 日本.txt", @"newdir\in-new-dir.bin" }
+        long expectedBytes = new[] { "new.txt", @"sub\updated.txt", @"sub\half.bin", @"sub\older.txt", @"sub\deep\Ümlaut ñ 日本.txt", @"newdir\in-new-dir.bin" }
             .Sum(r => new FileInfo(t.Src(r)).Length);
         Assert.Equal(expectedBytes, p.BytesToCopy);
         Assert.Equal(0, p.Changes.Count(c => c.RelativePath == "same.txt"));
         Assert.Equal(2, p.FilesToDelete);
+
+        Assert.True(p.Changes.Single(c => c.RelativePath == @"sub\half.bin").Unfinished);
+
+        // A full-size file stamped while a cancelled copy ran is a leftover too, but only RGUI's record shows it.
+        var older = p.Changes.Single(c => c.RelativePath == @"sub\older.txt");
+        p.MarkUnfinished((path, time) => false);
+        Assert.Equal(ChangeKind.OverwriteNewer, older.Kind);
+        var cfg = new RGUI.Core.Config.AppConfig();
+        cfg.Interrupted.Add(new RGUI.Core.Config.InterruptedRun { Target = t.Target, StartedUtc = DateTime.UtcNow.AddMinutes(-1), EndedUtc = DateTime.UtcNow });
+        p.MarkUnfinished(cfg.WrittenByInterruptedRun);
+        Assert.Equal(ChangeKind.Update, older.Kind);
+        Assert.True(older.Unfinished);
 
         // Without /MIR the extras are kept, not deleted.
         cmd.Options.Set("/E");

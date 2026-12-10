@@ -42,7 +42,7 @@ public static class BatchPlanner
 {
     /// <summary>Probe drives, dry-run every job, profile the data, pick settings, run safety checks.</summary>
     public static async Task<BatchPreview> PrepareAsync(IReadOnlyList<Job> jobs, Operation op, AppConfig config, AutoTuner tuner,
-        IProgress<string>? progress = null, CancellationToken ct = default)
+        IProgress<string>? progress = null, CancellationToken ct = default, Action<DriveProfile, DriveProfile>? drivesReady = null)
     {
         var batch = new BatchPreview { Operation = op };
         foreach (var j in jobs) batch.Items.Add(new BatchItem { Job = j });
@@ -67,13 +67,16 @@ public static class BatchPlanner
         }
         batch.Source = src;
         batch.Target = dst;
+        drivesReady?.Invoke(src, dst);
 
         for (int i = 0; i < batch.Items.Count; i++)
         {
             ct.ThrowIfCancellationRequested();
             var item = batch.Items[i];
             progress?.Report(batch.Items.Count == 1 ? "Comparing source and target…" : $"Comparing {i + 1} of {batch.Items.Count}…");
-            item.Preview = await DryRun.RunAsync(item.Job.Command, config.NewLogPath("preview"), ct).ConfigureAwait(false);
+            item.Preview = await DryRun.RunAsync(item.Job.Command, config.NewLogPath("preview"), ct,
+                progress is null ? null : new Prefixed(progress, batch.Items.Count == 1 ? "" : $"{i + 1} of {batch.Items.Count}: ")).ConfigureAwait(false);
+            item.Preview.MarkUnfinished(config.WrittenByInterruptedRun);
         }
 
         batch.Size = SizeProfile.From(batch.Items.Where(i => !i.Job.CanRename && i.Preview is not null)
@@ -210,6 +213,11 @@ public sealed class BatchRun
                 ExpectedBytes = item.Preview?.BytesToCopy ?? 0,
                 ExpectedFiles = item.Preview?.FilesToCopy ?? 0,
             };
+            // Remember the run until it finishes: if it's cancelled or RGUI dies, the next preview knows which
+            // target files were being written and treats them as unfinished.
+            var mark = new InterruptedRun { Target = RoboCommand.FullDir(req.Command.Target), StartedUtc = DateTime.UtcNow };
+            lock (_config.Interrupted) _config.Interrupted.Add(mark);
+            _config.TrySave();
             var run = RoboRun.Start(req, OnEntry);
             lock (_lock)
             {
@@ -217,6 +225,15 @@ public sealed class BatchRun
                 if (_paused) run.Pause();
             }
             var exit = await run.Completion.ConfigureAwait(false);
+            lock (_config.Interrupted)
+            {
+                if (exit.Cancelled || !exit.IsSuccess) mark.EndedUtc = DateTime.UtcNow;
+                else _config.Interrupted.Remove(mark);
+                // A later full run to the same folder supersedes older marks only if it succeeded.
+                if (exit.IsSuccess) _config.Interrupted.RemoveAll(r => string.Equals(r.Target, mark.Target, StringComparison.OrdinalIgnoreCase));
+                if (_config.Interrupted.Count > 20) _config.Interrupted.RemoveRange(0, _config.Interrupted.Count - 20);
+            }
+            _config.TrySave();
             var snap = run.Snapshot();
             lock (_lock)
             {
@@ -344,4 +361,13 @@ public sealed class BatchRun
         _cancelled = true;
         lock (_lock) _current?.Cancel();
     }
+}
+
+/// <summary>Puts "2 of 3: " in front of progress messages from one job of a batch.</summary>
+internal sealed class Prefixed : IProgress<string>
+{
+    private readonly IProgress<string> _inner;
+    private readonly string _prefix;
+    public Prefixed(IProgress<string> inner, string prefix) { _inner = inner; _prefix = prefix; }
+    public void Report(string value) => _inner.Report(_prefix + value);
 }

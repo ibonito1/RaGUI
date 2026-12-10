@@ -133,6 +133,15 @@ public static class SafetyCheck
             });
         }
 
+        // ---- Leftovers of an interrupted copy ----
+        if (preview.UnfinishedCount is var unfinished and > 0)
+            r.Issues.Add(new SafetyIssue
+            {
+                Severity = Severity.Info,
+                Title = $"{Plural(unfinished, "file")} left unfinished by an interrupted copy will be copied again.",
+                Detail = "They were being written when that copy stopped. Keep \"Skip older\" (/XO) off for this run, or they stay incomplete.",
+            });
+
         // ---- Space ----
         if (target is not null && target.TotalBytes > 0)
         {
