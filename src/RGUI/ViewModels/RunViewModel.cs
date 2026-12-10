@@ -139,6 +139,9 @@ public partial class RunViewModel : ObservableObject
     [ObservableProperty] private string bytesText = "";
     [ObservableProperty] private string filesText = "";
     [ObservableProperty] private string speedText = "";
+    /// <summary>" · avg 55,8 MB/s": bytes copied so far over copying time (pauses excluded).</summary>
+    [ObservableProperty] private string averageText = "";
+    [ObservableProperty] private double averageMBps;
     [ObservableProperty] private string etaText = "";
     [ObservableProperty] private string elapsedText = "";
     [ObservableProperty] private string currentFile = "";
@@ -279,8 +282,14 @@ public partial class RunViewModel : ObservableObject
         if (s.Current.BytesPerSecond > _peak)
         {
             _peak = s.Current.BytesPerSecond;
-            PeakText = $"peak {Format.Speed(_peak)}";
         }
+        if (s.Current.State == RunState.Running && s.Elapsed.TotalSeconds >= 2 && s.BytesDone > 0)
+        {
+            double avg = s.BytesDone / s.Elapsed.TotalSeconds;
+            AverageMBps = avg / 1048576.0;
+            AverageText = $"  ·  avg {Format.Speed(avg)}";
+        }
+        if (_peak > 0) PeakText = AverageMBps > 0 ? $"avg {Format.Speed(AverageMBps * 1048576.0)}  ·  peak {Format.Speed(_peak)}" : $"peak {Format.Speed(_peak)}";
         if (Errors.Count != s.Errors)
         {
             Errors.Clear();

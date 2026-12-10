@@ -35,8 +35,10 @@
 
             <StackPanel Grid.Column="1" Margin="24,0" VerticalAlignment="Center">
               <DockPanel>
-                <TextBlock DockPanel.Dock="Right" Style="{StaticResource RowSub}" Text="{Binding EtaText}" />
-                <TextBlock Style="{StaticResource RowSub}" Text="{Binding SpeedText}" />
+                <TextBlock DockPanel.Dock="Right" Style="{StaticResource RowSub}" Text="{Binding EtaText}" Typography.NumeralAlignment="Tabular" />
+                <TextBlock Style="{StaticResource RowSub}" Typography.NumeralAlignment="Tabular">
+                  <Run Text="{Binding SpeedText, Mode=OneWay}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" /><Run Text="{Binding AverageText, Mode=OneWay}" />
+                </TextBlock>
               </DockPanel>
               <Grid Margin="0,8">
                 <c:LiveBar Height="6" Value="{Binding Progress, Mode=OneWay}" IsActive="{Binding IsMoving}"
@@ -125,23 +127,29 @@
 
       <!-- Big number + stats -->
       <DockPanel Grid.Row="1" Margin="0,24,0,0">
-        <UniformGrid DockPanel.Dock="Right" Columns="3" VerticalAlignment="Bottom" Margin="0,0,0,8">
-          <StackPanel Margin="32,0,0,0">
+        <!-- Fixed column widths: the values change every refresh and must not push each other around. -->
+        <Grid DockPanel.Dock="Right" VerticalAlignment="Bottom" Margin="0,0,0,8">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="232" />
+            <ColumnDefinition Width="212" />
+            <ColumnDefinition Width="120" />
+          </Grid.ColumnDefinitions>
+          <StackPanel Grid.Column="0">
             <TextBlock Style="{StaticResource RowSub}" Text="Copied" />
             <TextBlock Style="{StaticResource Stat}" Text="{Binding BytesText}" />
           </StackPanel>
-          <StackPanel Margin="32,0,0,0">
+          <StackPanel Grid.Column="1">
             <TextBlock Style="{StaticResource RowSub}" Text="Files" />
             <TextBlock Style="{StaticResource Stat}" Text="{Binding FilesText}" />
           </StackPanel>
-          <StackPanel Margin="32,0,0,0">
+          <StackPanel Grid.Column="2">
             <TextBlock Style="{StaticResource RowSub}" Text="Elapsed" />
             <TextBlock Style="{StaticResource Stat}" Text="{Binding ElapsedText}" />
           </StackPanel>
-        </UniformGrid>
+        </Grid>
         <StackPanel VerticalAlignment="Bottom">
           <TextBlock Style="{StaticResource RowSub}" Text="{Binding StateLabel}" />
-          <TextBlock Text="{Binding PercentText}" FontSize="56" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+          <TextBlock Text="{Binding PercentText}" FontSize="56" Typography.NumeralAlignment="Tabular" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                      Visibility="{Binding PercentText, Converter={StaticResource Vis}}" />
           <TextBlock Style="{StaticResource Body}" Text="{Binding PhaseText}" Margin="0,4,0,0"
                      Visibility="{Binding PercentText, Converter={StaticResource NotVis}}" />
@@ -195,7 +203,7 @@
             <TextBlock DockPanel.Dock="Right" Style="{StaticResource RowSub}" Text="{Binding PeakText}" />
             <TextBlock Style="{StaticResource RowSub}" Text="Throughput" />
           </DockPanel>
-          <c:Sparkline Values="{Binding SpeedHistory}" Stroke="{DynamicResource AccentTextFillColorPrimaryBrush}" Height="64" />
+          <c:Sparkline Values="{Binding SpeedHistory}" Average="{Binding AverageMBps}" Stroke="{DynamicResource AccentTextFillColorPrimaryBrush}" Height="64" />
         </DockPanel>
       </Border>
 

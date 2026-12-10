@@ -68,6 +68,7 @@ public sealed class RoboRun : IDisposable
     private readonly List<ErrorInfo> _errors = new();
     private readonly Queue<(double t, long bytes)> _samples = new();
     private double _avgSpeed;
+    private (double t, long bytes)? _last;
     private readonly TaskCompletionSource<ExitCode> _done = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Thread _monitor;
     private RunState _state = RunState.Starting;
@@ -178,6 +179,7 @@ public sealed class RoboRun : IDisposable
                 _samples.Clear();
                 _speed = 0;
                 _avgSpeed = 0;
+                _last = null;
             }
         }
     }
@@ -258,14 +260,22 @@ public sealed class RoboRun : IDisposable
             double t = _clock.Elapsed.TotalSeconds;
             _samples.Enqueue((t, bytes));
             while (_samples.Count > 2 && t - _samples.Peek().t > 15.0) _samples.Dequeue();
-            // Readout: the last ~1.5 s, lightly smoothed, so it follows the copy closely.
-            (double t, long bytes) recent = _samples.Peek();
-            foreach (var smp in _samples) { if (t - smp.t <= 1.5) { recent = smp; break; } }
-            if (t - recent.t > 0.3)
+            // Readout: exponential smoothing with a ~1.2 s time constant. A sliding window would add a sawtooth
+            // each time a burst of writes enters and leaves it; this follows the copy just as fast without that.
+            if (_speed <= 0)
             {
-                var inst = (bytes - recent.bytes) / (t - recent.t);
-                _speed = _speed <= 0 ? inst : _speed * 0.4 + inst * 0.6;
+                // Seed with the first half second of real data instead of easing up from zero.
+                var first0 = _samples.Peek();
+                if (t - first0.t >= 0.5 && bytes > first0.bytes) _speed = (bytes - first0.bytes) / (t - first0.t);
             }
+            else if (_last is { } prev && t - prev.t >= 0.05)
+            {
+                double dt = t - prev.t;
+                double inst = (bytes - prev.bytes) / dt;
+                double alpha = 1 - Math.Exp(-dt / 1.2);
+                _speed += alpha * (inst - _speed);
+            }
+            if (_last is null || t - _last.Value.t >= 0.05) _last = (t, bytes);
             // Estimate: the whole ~15 s window, so the remaining time doesn't jump around.
             var first = _samples.Peek();
             if (t - first.t > 1.0) _avgSpeed = (bytes - first.bytes) / (t - first.t);

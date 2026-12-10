@@ -43,6 +43,8 @@
     <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
   </Style>
   <Style x:Key="Stat" TargetType="TextBlock">
+    <!-- Equal-width digits, so changing numbers don't wobble. -->
+    <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
     <Setter Property="FontSize" Value="18" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />

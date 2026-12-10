@@ -22,7 +22,13 @@ public sealed class Sparkline : FrameworkElement
         nameof(Stroke), typeof(Brush), typeof(Sparkline),
         new FrameworkPropertyMetadata(Brushes.DodgerBlue, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    public static readonly DependencyProperty AverageProperty = DependencyProperty.Register(
+        nameof(Average), typeof(double), typeof(Sparkline),
+        new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender));
+
     public Point[] Values { get => (Point[])GetValue(ValuesProperty); set => SetValue(ValuesProperty, value); }
+    /// <summary>Drawn as a dashed line; 0 hides it.</summary>
+    public double Average { get => (double)GetValue(AverageProperty); set => SetValue(AverageProperty, value); }
     public Brush Stroke { get => (Brush)GetValue(StrokeProperty); set => SetValue(StrokeProperty, value); }
 
     // The scale eases towards the peak instead of jumping, so one spike doesn't flatten the rest abruptly.
@@ -49,6 +55,7 @@ public sealed class Sparkline : FrameworkElement
 
         double max = 0;
         foreach (var p in v) if (p.X >= tStart) max = Math.Max(max, p.Y);
+        max = Math.Max(max, Average);
         if (max <= 0) max = 1;
         max *= 1.15;
         _scale = _scale <= 0 || max > _scale ? max : _scale + (max - _scale) * 0.1;
@@ -87,6 +94,13 @@ public sealed class Sparkline : FrameworkElement
         var pen = new Pen(Stroke, 2) { LineJoin = PenLineJoin.Round };
         pen.Freeze();
         dc.DrawGeometry(null, pen, line);
+        if (Average > 0)
+        {
+            double ay = Math.Round(h - Math.Min(Average / _scale, 1) * (h - 2) - 1) + 0.5;
+            var dash = new Pen(new SolidColorBrush(Color.FromArgb(150, color.R, color.G, color.B)), 1) { DashStyle = new DashStyle(new double[] { 4, 4 }, 0) };
+            dash.Freeze();
+            dc.DrawLine(dash, new Point(0, ay), new Point(w, ay));
+        }
         dc.Pop();
     }
 }
