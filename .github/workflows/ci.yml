@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: dotnet build RGUI.sln -c Release
+
+      # The integration tests run the real robocopy.exe on temp folders. This runner's Windows is English,
+      # so they also prove the log parser against English robocopy output.
+      - name: Test
+        run: dotnet test RGUI.sln -c Release --no-build
+
+      # Records robocopy logs in this runner's language. Download the artifact to refresh
+      # tests/RGUI.Core.Tests/Fixtures/en with genuine English logs.
+      - name: Record robocopy logs
+        shell: powershell
+        run: .\tools\make-fixtures.ps1 -Out artifacts\fixtures
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: robocopy-logs
+          path: artifacts/fixtures
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RGUI
+          path: src/RGUI/bin/Release/net472/RGUI.exe
