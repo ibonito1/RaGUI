@@ -14,7 +14,7 @@
 - **Real progress.** Percentage, speed and time left, even for multi-threaded copies. Pause and resume.
 - **Safe defaults.** Two retries per locked file instead of robocopy's one million.
 - **Plain results.** Exit codes and errors explained, with a list of the files that had problems.
-- **Full control.** Every robocopy option, the exact command, export to `.bat` or `.ps1`.
+- **Full control.** Robocopy's options with search, the exact command, export to `.bat` or `.ps1`.
 - **Portable.** One exe. No installer, no administrator rights.
 
 ## Use at your own risk
