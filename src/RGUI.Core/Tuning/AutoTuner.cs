@@ -29,6 +29,13 @@ public sealed class AutoTuner
     public TunePlan QuickPlan(DriveProfile src, DriveProfile dst, SizeProfile job)
     {
         var rules = RuleMatrix.Recommend(src, dst, job, _caps.Supports("/COMPRESS"));
+        string? skip = null;
+        if (!_config.Settings.Benchmark) skip = "Benchmarking is turned off in settings.";
+        else if (job.TotalBytes < _config.Settings.BenchmarkMinBytes && job.FileCount < _config.Settings.BenchmarkMinFiles)
+            skip = "Job is small: a benchmark would take longer than it saves.";
+        else if (job.FileCount < 24) skip = "Few files: thread count makes no difference.";
+        rules.BenchmarkSkipReason = skip; // a remembered result can still be measured again
+
         var hit = Lookup(src, dst, job);
         if (hit is not null && hit.BenchMBps > 0)
         {
@@ -36,12 +43,6 @@ public sealed class AutoTuner
             return rules.With(hit.Setting, TuneSource.Cache, mbps,
                 $"Remembered from a benchmark on {hit.Measured:d} for this pair of drives ({hit.BenchMBps:0} MB/s).");
         }
-
-        string? skip = null;
-        if (!_config.Settings.Benchmark) skip = "Benchmarking is turned off in settings.";
-        else if (job.TotalBytes < _config.Settings.BenchmarkMinBytes && job.FileCount < _config.Settings.BenchmarkMinFiles)
-            skip = "Job is small: a benchmark would take longer than it saves.";
-        else if (job.FileCount < 24) skip = "Few files: thread count makes no difference.";
 
         return new TunePlan
         {

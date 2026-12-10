@@ -59,7 +59,7 @@ public partial class App : Application
 
         // Developer snapshot mode: RGUI.exe --snap out.png [--page simple|preview|run|settings|advanced] [--source X --target Y]
         if (Arg("--snap") is { } snap)
-            _ = SnapAsync(vm, snap, Arg("--page") ?? "simple", Arg("--source"), Arg("--target"), Arg("--op"), Arg("--wait"), e.Args.Contains("--pause"));
+            _ = SnapAsync(vm, snap, Arg("--page") ?? "simple", Arg("--source"), Arg("--target"), Arg("--op"), Arg("--wait"), e.Args.Contains("--pause"), e.Args.Contains("--arm"));
     }
 
     /// <summary>
@@ -117,7 +117,7 @@ public partial class App : Application
         e.Handled = true;
     }
 
-    private static async Task SnapAsync(MainViewModel vm, string file, string page, string? source, string? target, string? op, string? wait, bool pause = false)
+    private static async Task SnapAsync(MainViewModel vm, string file, string page, string? source, string? target, string? op, string? wait, bool pause = false, bool e_arm = false)
     {
         await Task.Delay(400);
         var operation = Enum.TryParse<Operation>(op ?? "Copy", true, out var o) ? o : Operation.Copy;
@@ -137,6 +137,8 @@ public partial class App : Application
             {
                 var jobs = JobPlanner.Plan(vm.Simple.Sources.Select(s => s.Path), vm.Simple.Target, operation, AppServices.Config.Settings.DefaultOptions);
                 var pv = vm.ShowPreview(jobs, operation, AppServices.Config.Settings.AutoTune);
+                if (e_arm) { while (pv.EarlyTarget is null && pv.IsLoading) await Task.Delay(50); pv.StartCommand.Execute(null); }
+                if (page == "preview" && int.TryParse(wait, out var early)) { await Task.Delay(early); goto shoot; }
                 while (pv.IsLoading) await Task.Delay(100);
                 if (page == "run" && pv.Batch is not null)
                 {
@@ -149,6 +151,7 @@ public partial class App : Application
                 break;
             }
         }
+        shoot:
         await Task.Delay(300);
         _window!.Dispatcher.Invoke(() => Render(_window, file), DispatcherPriority.ContextIdle);
         Current.Shutdown();

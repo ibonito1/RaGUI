@@ -22,7 +22,7 @@
 
     <!-- Loading -->
     <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center"
-                Visibility="{Binding IsLoading, Converter={StaticResource Vis}}">
+                Visibility="{Binding ShowSpinner, Converter={StaticResource Vis}}">
       <ui:ProgressRing IsIndeterminate="True" />
       <TextBlock Style="{StaticResource Body}" Text="{Binding Status}" Margin="0,14,0,0" HorizontalAlignment="Center" />
       <TextBlock Style="{StaticResource Caption}" Text="Nothing is copied yet. RGUI asks robocopy what it would do." Margin="0,4,0,0" HorizontalAlignment="Center" />
@@ -33,7 +33,7 @@
                 Visibility="{Binding LoadError, Converter={StaticResource Vis}}" />
 
     <!-- Content -->
-    <Grid Grid.Row="1" Visibility="{Binding Batch, Converter={StaticResource Vis}}">
+    <Grid Grid.Row="1" Visibility="{Binding ShowContent, Converter={StaticResource Vis}}">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*" />
         <ColumnDefinition Width="330" />
@@ -124,6 +124,13 @@
                           Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" />
               <TextBlock Style="{StaticResource SectionTitle}" Text="Files" VerticalAlignment="Center" />
             </DockPanel>
+            <!-- Still comparing: progress where the list will appear -->
+            <StackPanel DockPanel.Dock="Top" Margin="14,48,14,20" HorizontalAlignment="Center"
+                        Visibility="{Binding IsLoading, Converter={StaticResource Vis}}">
+              <ui:ProgressRing IsIndeterminate="True" Width="40" Height="40" />
+              <TextBlock Style="{StaticResource Body}" Text="{Binding Status}" Margin="0,14,0,0" HorizontalAlignment="Center" />
+              <TextBlock Style="{StaticResource Caption}" Text="Nothing is copied yet. Robocopy is listing what it would do." Margin="0,4,0,0" HorizontalAlignment="Center" />
+            </StackPanel>
             <TextBlock DockPanel.Dock="Top" Style="{StaticResource Body}" Margin="14,20" HorizontalAlignment="Center"
                        Visibility="{Binding NothingToDo, Converter={StaticResource Vis}}"
                        Text="✓  Already up to date. Source and target match, there's nothing to copy." />
@@ -217,16 +224,21 @@
 
     <!-- Bottom: confirm + start -->
     <Border Grid.Row="2" Style="{StaticResource Surface}" Margin="0,16,0,0" Padding="16,12"
-            Visibility="{Binding Batch, Converter={StaticResource Vis}}">
+            Visibility="{Binding ShowContent, Converter={StaticResource Vis}}">
       <DockPanel>
-        <ui:Button DockPanel.Dock="Right" Padding="22,10" FontSize="14" Icon="{ui:SymbolIcon Play24}"
+        <ui:Button DockPanel.Dock="Right" Padding="22,10" FontSize="14"
                    Content="{Binding StartLabel}" Command="{Binding StartCommand}">
           <ui:Button.Style>
             <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
               <Setter Property="Appearance" Value="Primary" />
+              <Setter Property="Icon" Value="{ui:SymbolIcon Play24}" />
               <Style.Triggers>
                 <DataTrigger Binding="{Binding HasDeletes}" Value="True">
                   <Setter Property="Appearance" Value="Danger" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StartWhenReady}" Value="True">
+                  <Setter Property="Appearance" Value="Secondary" />
+                  <Setter Property="Icon" Value="{ui:SymbolIcon Dismiss24}" />
                 </DataTrigger>
               </Style.Triggers>
             </Style>
@@ -239,7 +251,7 @@
           </TextBlock>
           <ui:TextBox Width="140" Margin="10,0,0,0" Text="{Binding ConfirmText, UpdateSourceTrigger=PropertyChanged}" />
         </StackPanel>
-        <TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Text="Nothing has been changed yet."
+        <TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Text="{Binding FooterText}" TextWrapping="Wrap"
                    Visibility="{Binding NeedsTypedConfirm, Converter={StaticResource NotVis}}" />
       </DockPanel>
     </Border>

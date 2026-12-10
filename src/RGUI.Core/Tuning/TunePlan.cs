@@ -44,7 +44,7 @@ public sealed class TunePlan
     /// <summary>Plain-language reasons, shown in the route card's details.</summary>
     public IReadOnlyList<string> Reasons { get; init; } = Array.Empty<string>();
     /// <summary>Why no benchmark ran (null if one could run).</summary>
-    public string? BenchmarkSkipReason { get; init; }
+    public string? BenchmarkSkipReason { get; set; }
     /// <summary>Expected throughput in MB/s, from the benchmark/cache or the slower device's typical speed.</summary>
     public double EstimatedMBps { get; init; }
 
