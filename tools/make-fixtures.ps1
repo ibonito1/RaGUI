@@ -3,12 +3,12 @@
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\make-fixtures.ps1
 #
-# Writes dryrun-mir.log, real-error.log and real-mt.log to tests\RGUI.Core.Tests\Fixtures\<language>\
+# Writes dryrun-mir.log, real-error.log and real-mt.log to tests\RaGUI.Core.Tests\Fixtures\<language>\
 # (for example "en" or "de"). The copies run in a throwaway folder, C:\T\fx by default; the tests expect
 # that path inside the logs, so only change -Root to try the script out.
 param(
     [string]$Root = 'C:\T\fx',
-    [string]$Out = "$PSScriptRoot\..\tests\RGUI.Core.Tests\Fixtures\$((Get-UICulture).TwoLetterISOLanguageName)"
+    [string]$Out = "$PSScriptRoot\..\tests\RaGUI.Core.Tests\Fixtures\$((Get-UICulture).TwoLetterISOLanguageName)"
 )
 $ErrorActionPreference = 'Stop'
 
@@ -44,7 +44,7 @@ New-TestFile "$dst\extradir\inner\gone.txt" 6  $now
 
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
-# The switches RGUI itself adds to every run (see RoboRun.BuildRunArgs).
+# The switches RaGUI itself adds to every run (see RoboRun.BuildRunArgs).
 $engine = '/BYTES', '/FP', '/NP', '/NJH'
 
 # 1. What a mirror would do, without doing it.

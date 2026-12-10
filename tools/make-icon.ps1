@@ -1,7 +1,7 @@
-# Renders RGUI's app icon (blue rounded square with a white "R") at every size Windows asks for
+# Renders RaGUI's app icon (blue rounded square with a white "R") at every size Windows asks for
 # and packs the PNGs into one .ico. Run with Windows PowerShell:
 #   powershell -STA -NoProfile -ExecutionPolicy Bypass -File tools\make-icon.ps1
-param([string]$Out = "$PSScriptRoot\..\src\RGUI\Assets\RGUI.ico")
+param([string]$Out = "$PSScriptRoot\..\src\RaGUI\Assets\RaGUI.ico")
 
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 $sizes = 16, 20, 24, 32, 40, 48, 64, 128, 256

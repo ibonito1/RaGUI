@@ -1,8 +1,8 @@
 # Third-Party Notices
 
-RGUI includes the following third-party components. Their code, or code generated from them, is compiled into or embedded in RGUI.exe, which is built as a single file with Costura.Fody. Each entry gives the licence and copyright notice taken from the component's own package (its licence file where one exists, otherwise its package metadata). The components under "Build tools" are used only while the program is built; Costura.Fody's assembly-loader code is woven into RGUI.exe, so it is listed as well.
+RaGUI includes the following third-party components. Their code, or code generated from them, is compiled into or embedded in RaGUI.exe, which is built as a single file with Costura.Fody. Each entry gives the licence and copyright notice taken from the component's own package (its licence file where one exists, otherwise its package metadata). The components under "Build tools" are used only while the program is built; Costura.Fody's assembly-loader code is woven into RaGUI.exe, so it is listed as well.
 
-## Components in RGUI.exe
+## Components in RaGUI.exe
 
 | Component | Version | Licence | Copyright | Project URL |
 |---|---|---|---|---|

@@ -19,15 +19,15 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Build
-        run: dotnet build RGUI.sln -c Release
+        run: dotnet build RaGUI.sln -c Release
 
       # The integration tests run the real robocopy.exe on temp folders. This runner's Windows is English,
       # so they also prove the log parser against English robocopy output.
       - name: Test
-        run: dotnet test RGUI.sln -c Release --no-build
+        run: dotnet test RaGUI.sln -c Release --no-build
 
       # Records robocopy logs in this runner's language. Download the artifact to refresh
-      # tests/RGUI.Core.Tests/Fixtures/en with genuine English logs.
+      # tests/RaGUI.Core.Tests/Fixtures/en with genuine English logs.
       - name: Record robocopy logs
         shell: powershell
         run: .\tools\make-fixtures.ps1 -Out artifacts\fixtures
@@ -39,5 +39,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: RGUI
-          path: src/RGUI/bin/Release/net472/RGUI.exe
+          name: RaGUI
+          path: src/RaGUI/bin/Release/net472/RaGUI.exe

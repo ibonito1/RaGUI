@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>RaGUI</RootNamespace>
+    <AssemblyName>RaGUI</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\RaGUI.ico</ApplicationIcon>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- Single exe: no .config / .pdb next to it in Release -->
+    <DebugType Condition="'$(Configuration)'=='Release'">embedded</DebugType>
+    <GenerateSupportedRuntime>true</GenerateSupportedRuntime>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WPF-UI" Version="4.3.0" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Costura.Fody" Version="6.2.0" PrivateAssets="all" />
+    <PackageReference Include="Fody" Version="6.9.3" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\RaGUI.Core\RaGUI.Core.csproj" />
+  </ItemGroup>
+
+  <!-- Every Release build puts the finished single exe in the repo root (git-ignored).
+       If that copy is open and locked, the build only warns. -->
+  <Target Name="MirrorExeToRepoRoot" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(MSBuildThisFileDirectory)..\..\" Retries="0" ContinueOnError="WarnAndContinue">
+      <Output TaskParameter="CopiedFiles" ItemName="_RaGUIMirrored" />
+    </Copy>
+    <Message Importance="high" Condition="'@(_RaGUIMirrored)' != ''" Text="RaGUI.exe mirrored to $([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\'))" />
+    <Warning Condition="'@(_RaGUIMirrored)' == ''" Text="RaGUI.exe in the repo root is in use and was NOT updated. Close it and build again." />
+  </Target>
+</Project>
