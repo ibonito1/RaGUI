@@ -31,8 +31,10 @@ RaGUI is provided as is, without warranty of any kind; see the [licence](LICENSE
 
 ## Requirements
 
-- Windows 10 (version 1803 or newer) or Windows 11
-- .NET Framework 4.7.2 or newer, which those Windows versions already include
+- Windows 10 version 1803 (April 2018) or newer, or any Windows 11. The same `RaGUI.exe` runs on both.
+- .NET Framework 4.7.2 or newer, which those Windows versions already include. There is nothing to install.
+
+RaGUI is developed and tested on Windows 10 version 22H2 (64-bit). Other versions in that range should work; please open an issue if one doesn't.
 
 ## Install
 
