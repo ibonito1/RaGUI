@@ -2,20 +2,20 @@
 
 **Robocopy auto GUI**: a modern Windows front end for **robocopy** that tunes itself. Pick your folders, see exactly what will be copied, replaced and deleted, then watch it run.
 
-![The preview lists every file that will be copied, updated or deleted before anything changes](docs/screenshots/preview.png)
+<p align="center">
+  <img src="docs/screenshots/setup.png" width="49%" alt="Setup: source folders on the left, target on the right, operation below">
+  <img src="docs/screenshots/preview.png" width="49%" alt="Preview: every file that will be copied, updated or deleted, before anything changes">
+</p>
 
 ## What it does
 
-- **Shows a preview first.** Every job starts with a list of the files that would be copied, updated or deleted. Nothing changes until you confirm. Deletions are called out in red, and large ones ask you to type DELETE.
-- **Tunes itself for your drives.** RaGUI detects whether each side is an NVMe drive, SSD, hard drive, USB drive or network share and picks the thread count and buffering to match. For big jobs it can benchmark a sample of the real files and remember the winner for that pair of drives.
-- **Shows real progress.** Overall percentage, current and average speed, and time left, also for multi-threaded copies where robocopy itself shows none. You can pause and resume.
-- **Uses sane defaults.** Two retries per locked file instead of robocopy's one million, and links and junctions are skipped so a copy can't loop forever.
-- **Explains the result.** Robocopy's exit codes and errors are translated into plain language, with a list of the files that had problems.
-- **Notices unfinished copies.** If a copy was cancelled, the next preview flags the files that were only half written.
-- **Leaves you in control.** A dual-pane view gives access to robocopy's options with search, shows the exact command, loads a command from the clipboard and exports `.bat` or `.ps1` scripts.
-- **Is one portable file.** No installer, no administrator rights, nothing in the registry.
-
-![Setup screen: source folders on the left, target on the right, operation below](docs/screenshots/setup.png)
+- **Preview first.** See every file that will be copied, updated or deleted before anything changes.
+- **Auto-tuned.** Detects NVMe, SSD, hard drive, USB or network on each side and picks threads and buffering to match.
+- **Real progress.** Percentage, speed and time left, even for multi-threaded copies. Pause and resume.
+- **Safe defaults.** Two retries per locked file instead of robocopy's one million.
+- **Plain results.** Exit codes and errors explained, with a list of the files that had problems.
+- **Full control.** Every robocopy option, the exact command, export to `.bat` or `.ps1`.
+- **Portable.** One exe. No installer, no administrator rights.
 
 ## Use at your own risk
 
